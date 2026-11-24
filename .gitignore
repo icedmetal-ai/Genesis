@@ -1,0 +1,16 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# Model weights and caches
+models/
+*.safetensors
+*.gguf
+
+# Run outputs (published deliberately, not by accident)
+runs/
+checkpoints/
+
+# macOS
+.DS_Store

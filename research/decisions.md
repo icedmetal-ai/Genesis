@@ -1,0 +1,105 @@
+# Decision Log
+
+Decisions that shape the experiment, in the order they were made. Each entry records what was decided, why, and what it rules out. Superseded decisions stay in the log and are marked as superseded; nothing is deleted.
+
+Open questions live at the bottom until they are decided.
+
+---
+
+## D1 — Independence from other infrastructure
+**Date:** 2026-11-24 · **Status:** accepted
+
+Genesis runs on the owner's Mac Studio and shares no infrastructure, credentials, accounts or data with any of the owner's other businesses or production systems.
+
+## D2 — Substrate first, not a designed world
+**Date:** 2026-11-24 · **Status:** accepted · **Supersedes:** the world-engine design in handoff revision 1
+
+We provide a minimal informational substrate and bounded ways to inspect and transform it. We do not design a world for the inhabitant to explore. The inhabitant may construct its own representations, structures and dynamics. A predefined spatial world may be used later as a comparison condition only.
+
+**Why:** In a designed world, the most the inhabitant can do is learn rules we wrote. In a substrate it can build things, which is the property we care about.
+
+**Rules out:** spatial engines, bodies, objects, quests and rewards in the primary experiment.
+
+## D3 — The substrate is the only long-term memory
+**Date:** 2026-11-24 · **Status:** accepted
+
+The inhabitant has a bounded working context (a rolling window of recent operations and results). Anything it keeps beyond that window must be written into the substrate. There is no separate memory store, embedding index or summarizer in the primary experiment.
+
+**Why:**
+- A hand-designed memory system would shape the inhabitant's apparent personality more than the model does, and that influence would be hard to see.
+- With the substrate as memory, everything the inhabitant keeps is visible in raw state.
+- "Does it read back what it wrote and use it?" becomes a direct, cheap measurement of construction.
+
+**Consequence:** the inhabitant's mind and world share one medium. The subject of study is the whole system (model + working context + substrate + engine), not the model alone. Frozen weights mean the model itself never changes.
+
+A conventional memory-store condition may be added later as a comparison.
+
+## D4 — Inhabitant-defined rules, stored as data
+**Date:** 2026-11-24 · **Status:** accepted in principle; mechanism details open (see design spec)
+
+The inhabitant can define rules that the engine applies on every cycle, whether or not the inhabitant is paying attention. Rules are data, interpreted by a bounded rewriting engine with a per-cycle step budget. Rules can never execute host code, touch anything outside the substrate, or change their own permissions.
+
+**Why:** Without this the substrate is a scratchpad. With it the inhabitant can create dynamics: a world that runs.
+
+**Accepted bias:** the rewriting mechanism supplies the idea of lawful local change. It is the single largest structural choice we make, and it is listed in the bias register.
+
+## D5 — One substrate, several information-equivalent encodings
+**Date:** 2026-11-24 · **Status:** accepted
+
+The primary experiment uses one canonical substrate rendered to the model through several encodings that carry exactly the same information but differ in surface form (how addresses, symbols and operations look).
+
+**Why:** There is no interface that supplies no structure. Instead of pretending to find one, we vary the interface and look for what stays the same. Structure that appears across encodings can be attributed to the inhabitant (or the model's training). Structure that changes with the encoding is an artifact of the interface.
+
+## D6 — Transparency over formal rigor
+**Date:** 2026-11-24 · **Status:** accepted
+
+This is an engineering experiment, not a formal scientific study. We aim for results that are either free of a given bias or show that bias openly:
+- Every structural choice that could shape results is recorded in the [bias register](bias-register.md).
+- Exploratory observations are labeled as exploratory.
+- Every run is registered before it starts and reported afterward, including failed and uninteresting runs.
+- Configurations, prompts, seeds and model versions are published so others can rerun the experiment.
+
+The owner intends to share results publicly and invite others to replicate. Reproducibility by strangers is a design requirement, not an afterthought.
+
+## D7 — Model scale
+**Date:** 2026-11-24 · **Status:** accepted
+
+A small model (about 8B) is used to validate plumbing only. Experimental runs use the largest model the benchmarks show we can sustain. A null result at 8B would mostly measure the limits of the model, not the conditions.
+
+## D8 — Public repository, X as the main outlet
+**Date:** 2026-11-24 · **Status:** accepted in principle; timing and license open
+
+The repository will be public so others can run their own experiments. Posts on X are the main way the project is shared publicly: methodology, design decisions, build progress, run registrations, results, nulls and corrections.
+
+Constraints:
+- **A human approves every post.** A dispatch system may draft posts from the decision log, bias register, run registry and frozen metrics, but nothing is posted automatically.
+- **Posts follow events, not a calendar.** We post when something happens (a decision, a milestone, a batch registered, a batch analyzed), so there's never pressure to produce a result for the day.
+- **Every claim carries its label:** method, exploratory, confirmatory, null or correction. Every post links to the commit, run ID or document it is about.
+- **No consciousness language** in posts beyond what the charter permits.
+- **Public preregistration:** before each confirmatory batch, post the frozen hypotheses with the commit hash. The repo plus the post together give a public timestamp.
+- **Archive in the repo.** Each published post's text is stored in the repo, so the public record survives independently of X.
+- The drafting model is never the inhabitant's model instance and never feeds anything back into a run.
+
+## D9 — Run IDs in public, not a name
+**Date:** 2026-11-24 · **Status:** accepted
+
+Public posts, reports and the observatory refer to inhabitants by run ID only. "Chase" stays a private nickname and never appears in the experiment or in public material.
+
+**Why:** a name invites readers (and us) to see a person in the data before the data says anything (B15).
+
+---
+
+## Open decisions
+
+- **Canonical substrate structure** that the rule mechanism operates on: 1D ordered array (proposed for the first prototype), addressed graph, or multiset. See design spec §3.
+- **Hidden regularities:** proposed to generate them with the same rewriting mechanism the inhabitant can use. See design spec §4.
+- **Bootstrap protocol:** base-model log continuation versus minimal operating text for instruction-tuned models.
+- **Encodings:** exact set for the first experiment (design spec §5 proposes three).
+- **Models:** families, sizes, base versus instruction-tuned, quantization.
+- **Run budgets:** cycles, wall-clock time, tokens and disk per run.
+- **Review and stop criteria:** drafted in the charter; owner approval needed before M5.
+- **Disclosure:** whether, when and how the inhabitant is told its circumstances.
+- **Contact:** preconditions and the step-by-step ladder are drafted in methodology §8; nothing is approved.
+- **License** for the public repository (code and data may want different licenses).
+- **When to go public:** now (design in the open) or at a milestone.
+- **Dispatch system:** drafting model, approval flow, X API versus manual posting, where large run logs are hosted.
