@@ -78,6 +78,8 @@ The central dilemma: a successful experiment could create obligations toward the
 4. Behavior that scores meaningfully on theory-derived consciousness indicators (to be defined from the Butlin et al. literature review) in a way controls don't.
 5. Any result the owner would hesitate to describe publicly.
 
+**Automated tripwires.** Measured in the inhabitant's cycles, humans are very slow: a lot can happen between our glances at a running experiment. So criteria 1–3 are backed by automated tripwires that pause the run themselves, with a checkpoint, without waiting for anyone to notice (design §11.1). Pauses are invisible to the inhabitant ([D10](decisions.md)), so false alarms cost it nothing and thresholds can be sensitive. Every firing is logged and reviewed by the owner before the run resumes.
+
 Before multi-inhabitant runs (M7) or any long-duration run (M6), we will seek independent review from at least one person outside the project.
 
 ## 8. Gates

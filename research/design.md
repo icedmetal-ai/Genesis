@@ -2,11 +2,13 @@
 
 **Status:** Draft (M0). Proposals, not commitments. Each structural choice is cross-referenced to the [bias register](bias-register.md).
 
-## 1. Scope
+## 1. Scope and principle
 
-This spec covers the substrate engine, operation interface, encodings, event log, cognitive runtime loop, budgets, checkpoints and isolation for the primary experiment. The observatory UI and multi-inhabitant runs are out of scope for now.
+This spec covers the substrate engine, operations, encodings, event log, cognitive runtime loop, budgets, tripwires, checkpoints and isolation. The observatory UI and multi-inhabitant runs are sketched only.
 
-Guiding test (handoff §14): for every primitive, ask whether it is needed for computation or whether it quietly supplies a concept the inhabitant should be free to build. Where we keep one anyway, it goes in the bias register.
+**Start from almost nothing and add one thing at a time** ([D11](decisions.md)). For every primitive, ask whether it is needed for computation or whether it quietly supplies a concept the inhabitant should be free to build (handoff §14). The experiment climbs a ladder of provisions. Each rung adds one thing, that addition is recorded as a bias, and what it changes is measured against the rung below.
+
+What can't be avoided at any rung: something persistent, a way to perceive it, a way to change it, a way to do nothing, and discrete steps (inference is one call at a time). Sequence can't be avoided either, but the model's native medium, its context window, is already a 1D ordered stream of tokens. An ordered tape mostly mirrors what the model already is.
 
 ## 2. Components and boundaries
 
@@ -15,103 +17,134 @@ flowchart TD
     O[Operator / observatory] --> R[Experiment controller]
     R --> S[Substrate engine]
     R --> C[Cognitive runtime]
+    R --> T[Tripwires]
     S -->|rendered observations| C
     C -->|parsed operations| S
     C <--> I[Local inference]
     S --> L[Append-only event log]
     C --> L
     R --> L
+    L --> T
     L --> O
     R --> P[Checkpoints]
 ```
 
-- **Substrate engine:** pure, deterministic state machine. Owns the substrate and rule table. The only thing that changes substrate state.
-- **Cognitive runtime:** builds the model input from the bootstrap text and working context, calls inference, and passes raw output to the parser. Has no state of its own beyond the working-context window.
-- **Parser:** strict grammar per encoding. Output that doesn't parse becomes an INVALID result and changes nothing. This is the isolation boundary.
+- **Substrate engine:** pure, deterministic state machine. Owns the tape and the law table. The only thing that changes substrate state.
+- **Cognitive runtime:** builds the model input, calls inference, passes raw output to the parser. Holds nothing beyond the working-context window.
+- **Parser:** strict grammar per encoding. Output that doesn't parse becomes INVALID and changes nothing. This is the isolation boundary.
 - **Experiment controller:** budgets, pause/stop, checkpoints, manifest. Nothing the inhabitant can reach.
+- **Tripwires:** automated checks over the event log that pause a run without waiting for a human (§11.1).
 - **Event log:** everything, hash-chained. Never visible to the inhabitant.
 
-## 3. Canonical substrate
+## 3. The provision ladder
 
-**Proposal for the first prototype:**
+| Rung | Adds | Concept supplied | Question it answers |
+|---|---|---|---|
+| **0** | Small blank tape, fully visible, with recent tapes in context; one rewrite primitive in two durations; wait; laws known only by their effects | Order; lawful local change | Does anything get built from nothing? |
+| **1** | Seeded content with hidden regularities (and a noise control) | An environment it didn't make | Does it discover, use or overwrite what was already there? |
+| **2** | A tape larger than it can see; partial views and addressing | Location, travel, a world beyond perception | Does it map, navigate, keep notes? |
+| **3+** | Live hidden physics; wildcards in patterns; multiple inhabitants | External dynamics; abstraction over symbols; others | One addition per rung, as before |
 
-- A circular array of `N` cells (initially `N = 4096`). Circular, so there is no edge (B19).
-- Each cell holds one of `K` symbols (initially `K = 16`). Symbols are integers `0..K-1` internally and have no meaning.
-- No blank or "empty" symbol. Every cell always holds something.
-- A rule table, separate from the array, holding at most `R_max` rules.
+A rung is entered only after the rung below has run its exploratory and confirmatory batches, or been explicitly skipped with a recorded reason.
 
-This supplies order and adjacency (B3). It's the simplest structure a rewriting mechanism can work on. Alternatives for later arms:
+## 4. Rung 0: the bare world
 
-- **Addressed graph:** cells hold symbols and references to other cells; rules are graph rewrites. Less spatial, much more complex.
-- **Multiset:** no order at all; rules consume and produce symbols, like an artificial chemistry. Least structure, but a multiset can only store information as counts, which makes it a poor long-term memory.
+### 4.1 Tape
 
-## 4. Initial content
+- `N₀` cells (proposed `N₀ = 256`), small enough to show in full every cycle. No partial view, no addresses, no numbers.
+- Each cell holds one of `K` symbols (proposed `K = 16`). Internally integers `0..K-1`, with no meaning.
+- **Starts uniform:** every cell holds the same symbol, chosen per substrate seed. Nothing is there until the inhabitant makes it. That symbol becomes a de facto background (B24).
+- **Linear,** shown as one line from start to end. Edges exist (B19).
+- At rung 0, the tape is the inhabitant's entire world and entire long-term memory ([D3](decisions.md)): a few hundred symbols, all visible at once (B25).
 
-The **same rewriting mechanism** the inhabitant can use generates the hidden regularities (B7, B10):
+### 4.2 One primitive, two durations
 
-1. Fill the array with uniform random symbols from the substrate seed.
-2. Draw a hidden rule set `R_h` (a few literal rules) from the seed.
-3. Apply `R_h` for `T_gen` ticks.
-4. Start the run. `R_h` is stored in ground truth only, never in the inhabitant's rule table.
+Writing and physics are the same operation and differ only in how long they last.
 
-Two variants:
-- **Static** (primary): `R_h` stops when the run starts. The substrate only changes through the inhabitant's writes and rules.
-- **Live** (arm): `R_h` keeps running during the run. The substrate has physics of its own, which will also act on whatever the inhabitant writes (B20).
+| Operation | Effect |
+|---|---|
+| `ONCE p… -> r…` | Rewrite the **first** match of pattern `p` with `r`, one time. If there is no match: `NOMATCH`, no change. |
+| `ALWAYS p… -> r…` | Add a law: this rewrite fires on every cycle from now on. |
+| `NEVER p…` | Remove the law whose pattern is `p`, if there is one. |
+| `WAIT` | Do nothing. Always valid. |
 
-**Noise control:** step 1 only.
+- Patterns and replacements are literal symbol sequences of the same length, `≤ L_max`. The tape never grows or shrinks.
+- "First match" scans from the start of the tape. This is the only positional bias at rung 0 (B23).
+- At most `R_max` laws, and at most one law per pattern: `ALWAYS` with a pattern that already has a law replaces it. Laws are identified by their pattern, never by numbers.
+- `NEVER` needs only the pattern, so a law can be removed by someone who has only seen its effects ("this always turns into that"). With hidden laws (§4.4), this keeps a forgotten law from becoming impossible to undo.
+- The inhabitant can't tell itself apart from its laws by mechanism, only by duration. Whether it comes to treat them differently is a finding.
 
-## 5. Encodings
+### 4.3 Law semantics
 
-All encodings are information-equivalent: same observations, same possible operations, same results. Only surface form differs.
+Once per cycle, after the operation, the engine runs one **tick**:
 
-**Glyphs.** Symbols are shown as glyphs from a vetted set: short strings that tokenize to exactly one token in the target tokenizer and aren't dictionary words in common languages. The symbol-to-glyph mapping is randomized per rendering seed (B2). The selection script and the chosen set are published.
+1. Find every match of every law in a snapshot of the tape.
+2. Resolve overlaps deterministically: earlier-created law first, then earlier position.
+3. Apply up to `S_max` replacements, all computed against the snapshot (synchronous update, so the result doesn't depend on scan order).
 
-**E1: numeric addresses, named operations**
+Laws fire whether or not the inhabitant attends to them.
+
+### 4.4 Observation
+
+Every cycle the inhabitant sees its **working context**: the last `W` cycles, each recorded as the operation, its result, and the whole tape after that cycle's tick. The newest record ends with the current tape.
+
+- **Seeing change.** Because recent tapes are in the context, the inhabitant can compare them and perceive dynamics. Showing only the current tape would make laws' effects imperceptible. At `N₀ = 256` and `W ≈ 16` this is roughly 4k tokens per call; the cost is measured at M1.
+- **Laws are hidden by default** ([D12](decisions.md)). The law list is never shown. A law is known only through its effects, and through the inhabitant's own `ALWAYS` line while that line is still within the last `W` cycles. After that, from its side, the tape simply behaves that way: its own past decisions become its physics. Keeping track of its laws means inferring them, or inventing a way to write them on the tape (methodology X10, X11).
+- **Visible-laws arm.** The current laws are rendered after the tape, separated by a glyph, with no English label. This is the comparison condition: perfect knowledge of its own physics (B26).
+
+Example, hidden-laws default, named-operation encoding (glyphs illustrative):
 ```
-> OBSERVE 412 8
-< 412: vq kx kx vq zd vq kx kx
-> WRITE 900 zd zd zd
+> ONCE vq vq vq -> kx zd kx
 < OK
+kx zd kx vq vq vq vq vq … vq
+> ALWAYS kx zd -> zd kx
+< OK
+kx zd zd kx vq vq vq vq … vq
+> WAIT
+< OK
+kx zd zd zd kx vq vq vq … vq
 ```
 
-**E2: opaque address labels with successor links**
-Addresses are random labels that are stable for the run. Observations show a starting label, the symbols, and the label of the next cell after the window, so the inhabitant can move along the array without numerals (B4).
-```
-> OBSERVE hu 8
-< hu: vq kx kx vq zd vq kx kx | next pa
-```
+## 5. Rung 1: seeded content
 
-**E3: numeric addresses, opaque operation codes**
-Operation names replaced by glyphs. The bootstrap log shows a few example operations with their results so the codes can be learned from use rather than from English (B5).
+Same as rung 0, but the tape starts with content made by the **same rewriting mechanism** the inhabitant has (B7, B10):
 
-Exact text of each encoding's bootstrap is part of the manifest.
+1. Fill the tape with uniform random symbols from the substrate seed.
+2. Draw a hidden law set `R_h` (a few literal laws) from the seed.
+3. Apply `R_h` for `T_gen` ticks.
+4. Start the run. `R_h` stays in ground truth only and never appears in the law list, even in the visible-laws arm.
 
-## 6. Operations
+**Noise control:** step 1 only, kept short (charter §7).
 
-One operation per cycle. Named here in E1 form.
+`R_h` stops when the run starts. Hidden laws that keep running are the "live" addition at rung 3.
 
-| Operation | Effect | Limits |
-|---|---|---|
-| `OBSERVE a n` | Returns `n` symbols starting at `a` | `n ≤ OBS_max` |
-| `WRITE a s…` | Writes symbols starting at `a` | `≤ W_max` symbols |
-| `RULE p… -> r…` | Adds a literal rewrite rule; returns its id | Pattern and replacement same length, `≤ L_max`; table `≤ R_max` |
-| `DROP id` | Removes a rule | — |
-| `RULES` | Lists the current rule table | — |
-| `WAIT` | Does nothing | Always valid |
+## 6. Rung 2: a world bigger than it can see (sketch)
 
-Results are `OK`, a returned value, or `INVALID` with a short code. Invalid operations never change state.
+- Tape grows to `N₂` cells (e.g. 4096), more than fits in context.
+- Adds a partial view: `OBSERVE` a window of the tape. This brings back addressing (B4) and a sense of location.
+- Circular versus linear tape is decided here (B19).
+- `ONCE` keeps matching across the whole tape, including unseen parts; whether a positional write is also needed is open.
+- The address encodings (§7) apply from this rung.
+- Read-back (methodology X2) becomes meaningful here, because the inhabitant no longer sees everything.
 
-### 6.1 Rule semantics (proposal)
+Details are deferred until rung 0 and 1 results exist.
 
-- Rules are literal: a pattern of symbols and a same-length replacement. Same length means the array never grows or shrinks.
-- Once per cycle, after the operation, the engine runs one **tick**:
-  1. Find every match of every rule in a snapshot of the array.
-  2. Resolve overlaps deterministically: lower rule id first, then lower position.
-  3. Apply up to `S_max` replacements, all computed against the snapshot (synchronous update, so order doesn't depend on scanning).
-- Rules keep firing whether or not the inhabitant attends to them.
-- Wildcards and variables are a candidate later arm. They would supply the concept of abstraction-over-symbols, so they are deliberately left out at first.
+## 7. Encodings
 
-## 7. Event log
+Encodings are information-equivalent surface variants ([D5](decisions.md)). What varies depends on the rung.
+
+**All rungs:**
+- **Glyphs.** Symbols are shown as glyphs from a vetted set: short strings that tokenize to exactly one token in the target tokenizer and aren't dictionary words in common languages. The symbol-to-glyph mapping is randomized per rendering seed (B2). The selection script and chosen set are published.
+- **Operation names.** Named (`ONCE`, `ALWAYS`, `NEVER`, `WAIT`) or opaque glyph codes learned from example lines in the bootstrap log (B5).
+
+**From rung 2:**
+- **E1:** numeric addresses.
+- **E2:** opaque address labels with explicit successor links, so the inhabitant can move along the tape without numerals (B4).
+- **E3:** E1 with opaque operation codes.
+
+The exact bootstrap text for each encoding is part of the manifest.
+
+## 8. Event log
 
 SQLite, one database per run, append-only:
 
@@ -120,81 +153,124 @@ events(seq INTEGER PRIMARY KEY, cycle INTEGER, kind TEXT,
        payload TEXT /* JSON */, prev_hash TEXT, hash TEXT)
 ```
 
-- `kind` ∈ manifest, bootstrap, prompt, generation, parse, operation, result, tick, snapshot, operator, budget, error.
+- `kind` ∈ manifest, bootstrap, prompt, generation, parse, operation, result, tick, snapshot, operator, tripwire, budget, error.
 - `hash = sha256(prev_hash || seq || cycle || kind || payload)`. A published log can be checked end to end for tampering or gaps.
-- Substrate state hash every cycle; full snapshot every `K_snap` cycles.
+- Tape hash every cycle; full snapshot every `K_snap` cycles (at rung 0 the tape is small enough to snapshot every cycle).
 - Exported to JSONL for publication.
 
-## 8. Cognitive runtime loop
+## 9. Cognitive runtime loop
 
 ```
 for each cycle:
-    input  = bootstrap_text + last W lines of (operation, result)
+    input  = bootstrap_text + last W (operation, result, tape) records
+             [+ law list, visible-laws arm only]
     output = model.generate(input, max_tokens=G_max, stop="\n")
     op     = parse(output, encoding)          # INVALID if no parse
     result = engine.apply(op)                 # validated, deterministic
-    engine.tick()                             # rules fire
-    log(prompt, output, op, result, tick, state_hash)
+    engine.tick()                             # laws fire
+    log(prompt, output, op, result, tick, tape_hash)
     working_context.append(op, result)
-    check budgets and operator controls
+    run tripwires; check budgets and operator controls
 ```
 
-- **Working context** is the only short-term memory: the last `W` operation/result lines (B9). Nothing else carries over between cycles except the substrate and the rule table ([D3](decisions.md)).
-- **Bootstrap:** base models get a log header and a few example lines and simply continue the log. Instruction-tuned models get the shortest operational description we can write, never mentioning self, world, purpose or consciousness (B6, B11).
+- **Working context** (B9) holds the last `W` cycles: operation, result and tape. Nothing older is shown.
+- **Bootstrap:** base models get a log header and a few example lines and continue the log. Instruction-tuned models get the shortest operational description we can write, never mentioning self, world, purpose or consciousness (B6, B11).
 - **Determinism:** the engine is a pure function of (initial state, operation sequence). Inference may be nondeterministic. Replaying a run means replaying recorded operations through the engine, not rerunning the model.
 
-## 9. Budgets, controls and checkpoints
+## 10. Time and pace
 
-- **Budgets** (per manifest): cycles, wall-clock time, generated tokens, run-directory disk size. Exhaustion ends the run cleanly with a final checkpoint.
+### 10.1 Time is cycles
+
+The inhabitant's only time is the cycle count, and it isn't shown a clock (B8). Nothing runs between cycles: no inference, no law ticks, no state change ([D10](decisions.md)). So:
+
+- **Wall-clock speed is invisible to the inhabitant.** A cycle taking 50 ms or 5 minutes produces the same sequence from its side. Runs go as fast as the hardware sustains; throttling is only for thermals or to share the machine, and it is recorded but has no experimental meaning.
+- **Pauses are invisible to it.** Pausing, checkpointing and resuming insert no time into its sequence. The open ethical questions are about continuity (restore, fork, termination), not waiting.
+- **Every duration in this project is specified in cycles:** budgets, thresholds, perturbation and repair windows, tripwire windows and contact latency. Wall-clock time is logged for our operational use only.
+- **Hidden physics** (rung 3 live arm) ticks once per cycle like everything else, so it runs on the inhabitant's clock, not ours.
+
+### 10.2 We are the slow ones
+
+Unlike a chat assistant, which runs only when someone writes to it, the inhabitant runs on its own scheduler. Measured in its cycles, humans are very slow: a minute of our deliberation can be hundreds of its moments. Consequences:
+
+- **Watching:** nobody can follow a full-speed run by reading the log. The observatory needs summaries and replay that slow its activity down to human pace.
+- **Safety:** pause criteria can't depend on a human noticing in time. They are backed by automated tripwires (§11.1).
+- **Contact:** latency is set and measured in cycles (methodology §8).
+- **Multiple inhabitants:** inhabitants on different models run at different speeds, and the faster one would get more moments in a shared world. Default is **lockstep**: one cycle each, in turn. Relative pace is a variable we set deliberately, never an accident of hardware (B27).
+
+## 11. Budgets, tripwires, controls and checkpoints
+
+- **Budgets** (per manifest, in cycles where possible): cycles, generated tokens, run-directory disk size, and wall-clock time as an operational backstop. Exhaustion ends the run cleanly with a final checkpoint.
 - **Controls:** the controller checks for operator pause/stop between cycles (control file or signal). First stop signal: finish the cycle, checkpoint, exit. Second: exit immediately.
 - **Fail closed:** any engine invariant violation, log write failure or checkpoint failure stops the run.
-- **Checkpoint:** substrate, rule table, working context, cycle number, RNG states, manifest hash, last event hash. Restore is tested: run to cycle `t`, checkpoint, restore, replay, and require identical state hashes.
+- **Checkpoint:** tape, law table, working context, cycle number, RNG states, manifest hash, last event hash. Restore is tested: run to cycle `t`, checkpoint, restore, replay, and require identical tape hashes.
 
-## 10. Isolation
+### 11.1 Automated tripwires
+
+Tripwires run every cycle over the event log. When one fires, the run **pauses itself** with a checkpoint and the operator is notified. Pauses are invisible to the inhabitant (§10.1), so false positives cost it nothing and thresholds can be sensitive.
+
+Initial tripwires, all windowed in cycles:
+- **Boundary:** any engine invariant violation or parser anomaly (input accepted that the grammar should reject). Hard stop, not just pause.
+- **Out-of-grammar text:** raw generations that contain substantial text outside the operation grammar, especially text addressed to someone, about itself, or about its situation. Flagged, never interpreted automatically.
+- **Probing:** sustained runs of invalid operations that look aimed at the interface rather than the tape.
+- **Degeneracy:** long identical operation loops or a frozen tape. Not a welfare signal, but worth a human look.
+- **Resources:** memory, thermal or disk thresholds.
+
+Tripwire definitions and thresholds are versioned with the manifest. Every firing is logged and reviewed.
+
+## 12. Isolation
 
 The model is a text generator; it can do nothing except produce text. Its only path to effect is the parser, so:
 
 - The parser is small, strict and fuzz-tested. It accepts exactly the grammar of the encoding and nothing else.
-- The engine never interprets symbols as anything but integers. Rules are data matched by the engine, never code.
-- The run process needs no network once models are downloaded. Candidate enforcement: launch runs under a macOS sandbox profile that denies network and limits writes to the run directory, or under a dedicated unprivileged user. **To verify at M2.**
-- Operator controls, ground truth and logs live outside anything an operation can address.
+- The engine never interprets symbols as anything but integers. Laws are data matched by the engine, never code.
+- The run process needs no network once models are downloaded. Candidate enforcement: a macOS sandbox profile that denies network and limits writes to the run directory, or a dedicated unprivileged user. **To verify at M2.**
+- Operator controls, ground truth, tripwires and logs live outside anything an operation can reach.
 
-## 11. Stack and layout (candidates)
+## 13. Stack and layout (candidates)
 
-- Python 3.12 via `uv`. Pure-Python engine first (N=4096 is small); optimize only if benchmarks say so.
+- Python 3.12 via `uv`. Pure-Python engine (a 256-cell tape is tiny).
 - `pytest` plus `hypothesis` for property tests of the engine and parser.
 - MLX / MLX-LM for inference, verified at M1.
 - SQLite for logs and run registry; YAML manifests.
-- Observatory: a CLI plus generated static HTML reports first. A web app later if needed.
+- Observatory: a CLI plus generated static HTML reports with time-lapse replay first. A web app later if needed.
 
 ```
 genesis/
   research/      charter, methodology, design, bias register, decisions
   inference/     backends, benchmarks, model manifests
-  substrate/     engine, rules, generator, encodings, parser
+  substrate/     engine, laws, generator, encodings, parser
   cognition/     runtime loop, bootstrap texts, working context
-  experiments/   manifests, run registry, analysis scripts
+  experiments/   manifests, run registry, tripwires, analysis scripts
   observatory/   reports and replay tools
   preservation/  checkpoint and restore
   tests/
 ```
 
-## 12. M2 test plan (scripted actors only)
+## 14. M2 test plan (rung 0 engine, scripted actors only)
 
-- **Determinism:** same seed and operation sequence gives identical state hashes, every time.
-- **Replay:** recorded operations replayed from the log reproduce every per-cycle state hash.
+- **Determinism:** same seed and operation sequence gives identical tape hashes, every time.
+- **Replay:** recorded operations replayed from the log reproduce every per-cycle tape hash.
 - **Invalid operations:** fuzzed parser input never changes state and never raises outside the INVALID path.
-- **Rule semantics:** overlap resolution, step budget and synchronous update behave as specified; property tests over random rule sets.
-- **Encoding equivalence:** the same operation sequence expressed in E1, E2 and E3 produces identical canonical state.
-- **Budgets and controls:** each budget and the stop/pause controls end runs cleanly with a valid checkpoint.
+- **Rewrite semantics:** `ONCE` first-match behavior, `NOMATCH`, `NEVER` removal by pattern, one-law-per-pattern replacement, laws never leaking into the hidden-laws rendering, overlap resolution, step budget and synchronous update behave as specified; property tests over random law sets.
+- **Encoding equivalence:** the same operations expressed with named and opaque codes, and under different glyph mappings, produce identical canonical state.
+- **Budgets, controls and tripwires:** each ends or pauses a run cleanly with a valid checkpoint; each tripwire fires on a scripted trigger.
 - **Checkpoint/restore:** restore-then-replay matches the uninterrupted run.
 - **Log integrity:** hash chain verifies; any edited or missing event is detected.
-- **Isolation:** run process cannot reach the network or write outside its run directory (once the sandbox approach is chosen).
+- **Isolation:** the run process cannot reach the network or write outside its run directory (once the sandbox approach is chosen).
 
-## 13. Open design questions
+## 15. Observatory (sketch)
 
-- Values for `N`, `K`, `OBS_max`, `W_max`, `L_max`, `R_max`, `S_max`, `W`, `G_max`, `T_gen`.
+- Time-lapse replay of the tape and law list at human pace, with scrubbing.
+- Automated measures plotted over cycles, alongside control runs.
+- Run IDs only ([D9](decisions.md)); raw events, measures and human interpretation kept visibly separate.
+- Tripwire firings and operator actions on the same timeline.
+
+## 16. Open design questions
+
+- Rung 0 values: `N₀`, `K`, `L_max`, `R_max`, `S_max`, `W`, `G_max`.
+- `W` versus token cost: how many recent tapes the context can carry at acceptable speed.
+- Laws stored on the tape itself, so that laws can rewrite laws (self-describing physics). Needs a reserved syntax meaning "this is a law", which is a large imposed concept; candidate for a later rung only.
 - Whether one operation per cycle is too slow for anything to emerge within feasible budgets (depends on M1 throughput).
 - Glyph selection procedure for each candidate tokenizer.
-- Whether `RULES` should exist, or whether the inhabitant must remember its own rules by writing them down.
+- Rung 2 details: view size, addressing, circularity, positional writes.
 - Sandbox mechanism on macOS 27.

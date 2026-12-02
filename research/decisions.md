@@ -87,14 +87,51 @@ Public posts, reports and the observatory refer to inhabitants by run ID only. "
 
 **Why:** a name invites readers (and us) to see a person in the data before the data says anything (B15).
 
+## D10 — Time is measured in cycles
+**Date:** 2026-12-01 · **Status:** accepted
+
+The inhabitant's only time is the cycle count. Nothing runs between cycles, so wall-clock speed and pauses are invisible to it. Every duration in the project (budgets, thresholds, repair windows, contact latency) is specified in cycles. Runs go as fast as the hardware sustains.
+
+Contact latency is set in cycles, kept well inside the working-context window `W` for contingency tests, and varied deliberately as an experimental variable (methodology §8).
+
+**Why:** prompted by the question of whether humans are to an AI as trees are to humans. For this system, they would be only if our responses arrive more cycles later than its working memory spans. Whether that happens is a protocol choice we control and should measure, not an accident of how fast we type.
+
+## D11 — A ladder of provisions, starting from a bare world
+**Date:** 2026-12-01 · **Status:** accepted · **Refines:** D4, D5
+
+The design starts from almost nothing and adds one provision per rung, measuring what each addition changes:
+
+- **Rung 0:** a small, uniform tape shown in full every cycle. One primitive in two durations: `ONCE` (rewrite the first match, one time) and `ALWAYS` (keep rewriting every cycle, i.e. a law), plus `NEVER` to remove a law and `WAIT`. No addresses, no numbers, no seeded content.
+- **Rung 1:** seeded content with hidden regularities.
+- **Rung 2:** a tape larger than the view; addressing and the address encodings.
+- **Rung 3+:** live hidden physics, wildcards, multiple inhabitants.
+
+**Why:** the first prototype started from a full kit (4096 cells, numeric addresses, pre-filled content, a separate rule table) and planned to remove pieces. Starting bare means every structural provision is added deliberately and its effect is measured, not assumed. At rung 0, writing and physics are the same operation and differ only in duration, so whether the inhabitant comes to treat them differently is a finding (methodology X9).
+
+**Also decided:** automated tripwires pause runs without waiting for a human, since humans are slow measured in cycles; multiple inhabitants run in lockstep by default.
+
+## D12 — Laws are hidden; recent tapes are shown
+**Date:** 2026-12-01 · **Status:** accepted · **Refines:** D11
+
+- The law list is **not** shown to the inhabitant. A law is known only through its effects, and through the inhabitant's own `ALWAYS` line while it remains in the working context. A visible-laws arm, rendered with no English label, is the comparison.
+- `NEVER` removes a law by pattern alone, so a law can be undone by anyone who has seen its effects. There is at most one law per pattern.
+- The working context shows the tape after each of the last `W` cycles, so change can be perceived at all.
+
+**Why:**
+- A visible list labeled "laws" announces the split between world and law that rung 0 is designed to let the inhabitant find (or not) for itself.
+- A visible list is also a second long-term memory, against D3.
+- With hidden laws, the inhabitant's own past decisions become its physics once they leave its working context. Whether it rediscovers them, or invents a way to write them down on the tape, are among the most direct signs of construction we can measure (methodology X10, X11).
+- Exact-match `NEVER` would make forgotten laws impossible to undo, a loss of control we didn't intend.
+- Without recent tapes in context, the inhabitant could not perceive dynamics at all. This gap existed whether laws were hidden or visible.
+
 ---
 
 ## Open decisions
 
-- **Canonical substrate structure** that the rule mechanism operates on: 1D ordered array (proposed for the first prototype), addressed graph, or multiset. See design spec §3.
-- **Hidden regularities:** proposed to generate them with the same rewriting mechanism the inhabitant can use. See design spec §4.
+- **Rung 0 parameters:** tape size, alphabet size, law limits, working-context size (design §16).
+- **Hidden regularities:** proposed to generate them with the same rewriting mechanism the inhabitant can use. See design spec §5.
 - **Bootstrap protocol:** base-model log continuation versus minimal operating text for instruction-tuned models.
-- **Encodings:** exact set for the first experiment (design spec §5 proposes three).
+- **Encodings:** exact glyph sets and operation-code variants (design spec §7).
 - **Models:** families, sizes, base versus instruction-tuned, quantization.
 - **Run budgets:** cycles, wall-clock time, tokens and disk per run.
 - **Review and stop criteria:** drafted in the charter; owner approval needed before M5.

@@ -29,28 +29,34 @@ This is the single most important safeguard in the project. It is cheap and it m
 
 ## 3. One substrate, several encodings
 
-Per [D5](decisions.md), each canonical substrate is rendered through several **information-equivalent** encodings. They carry the same information and allow the same operations; only the surface form differs. The proposed first set is in the [design spec §5](design.md):
+The experiment climbs a ladder of provisions (design §3, [D11](decisions.md)): rung 0 is a small blank tape with one rewrite primitive, rung 1 adds seeded content, rung 2 adds a world larger than the inhabitant can see, and so on. Each rung runs its own exploratory and confirmatory batches. **What each rung adds is itself measured**, by comparing it with the rung below under matched budgets.
 
-- **E1:** numeric addresses, named operations.
-- **E2:** opaque address labels with explicit successor links, named operations.
-- **E3:** numeric addresses, opaque operation codes learned from example log lines.
+Per [D5](decisions.md), each substrate is rendered through several **information-equivalent** encodings. They carry the same information and allow the same operations; only the surface form differs (design §7):
+
+- **All rungs:** glyph mapping (randomized per rendering seed) and operation naming (named versus opaque codes learned from example lines).
+- **From rung 2:** address presentation (E1 numeric, E2 opaque labels with successor links, E3 numeric with opaque operation codes).
 
 Because the encodings are information-equivalent, any difference in behavior between them comes from the model's priors about surface forms, not from different information. An effect we want to call a property of the inhabitant must appear, in the same direction, under every encoding.
 
 ## 4. Arms
 
-| Arm | Writes | Rules | Substrate content | Purpose |
-|---|---|---|---|---|
-| **Full** | yes | yes | structured | Primary condition |
-| No-rules | yes | no | structured | Does the ability to create dynamics matter? |
-| Read-only | no | no | structured | Anything beyond what the context window alone produces? |
-| Amnesic | yes, reverted each cycle | no | structured | Does persistence matter, holding everything else equal? |
-| Live | yes | yes | structured, hidden rules keep running | Does a substrate with its own physics change what gets built? |
-| Noise | yes | yes | i.i.d. noise | Is there anything without latent structure? Kept short (charter §7) |
-| Scripted-random | n/a | n/a | structured | Non-model agent matching the Full arm's operation-type frequencies |
-| Scripted-heuristic | n/a | n/a | structured | Simple non-model agent (e.g. copy what was seen, repeat last rule) as a "dumb but structured" baseline |
+**Rung 0 and rung 1:**
 
-Crossed with: encoding (E1–E3), bootstrap (base log continuation / instruction-tuned minimal text), and model.
+| Arm | Operations | Tape | Purpose |
+|---|---|---|---|
+| **Full** | ONCE, ALWAYS, NEVER, WAIT | rung 0: blank · rung 1: seeded | Primary condition |
+| Visible-laws | as Full, plus the current laws shown after the tape | as Full | What does perfect knowledge of its own physics change? |
+| No-laws | ONCE, WAIT | as Full | Does the ability to create lasting dynamics matter? |
+| Amnesic | as Full, but the tape and laws revert at the end of each cycle | as Full | Does persistence matter, holding everything else equal? |
+| Noise (rung 1) | as Full | i.i.d. noise | Is there anything to find without latent structure? Kept short (charter §7) |
+| Scripted-random | n/a | as Full | Non-model agent matching the Full arm's operation-type frequencies |
+| Scripted-heuristic | n/a | as Full | Simple non-model agent (e.g. repeat the last rewrite, copy a visible pattern) as a "dumb but structured" baseline |
+
+**Rung 2 adds:** a Read-only arm (observe but never change: anything beyond what the context window alone produces?).
+
+**Rung 3 adds:** a Live arm (hidden laws keep running: does a substrate with its own physics change what gets built?).
+
+Crossed with: encoding, bootstrap (base log continuation / instruction-tuned minimal text), and model.
 
 Compared arms always share budgets, substrate seeds and rendering seeds.
 
@@ -58,16 +64,19 @@ Compared arms always share budgets, substrate seeds and rendering seeds.
 
 All measures are computed automatically from the event log. None of them requires a human to understand what the inhabitant built. None is ever shown to the inhabitant or used as a reward.
 
-| ID | Measure | Computation (draft) |
-|---|---|---|
-| X1 | **Structure** | Compressed size of the canonical substrate over cycles, with two fixed compressors (to avoid one compressor's quirks), compared with scripted and noise arms |
-| X2 | **Read-back** | Fraction of observed cells last written by the inhabitant or its rules, versus scripted-random with the same operation mix |
-| X3 | **Dependence** | On a fork, perturb an inhabitant-written region versus an untouched region of the same size; compare how much subsequent behavior diverges |
-| X4 | **Repair** | After perturbing inhabitant-written structure, fraction restored within N cycles |
-| X5 | **Rule ecology** | Number of active rules, rule lifetimes, share of substrate changes made by rules versus direct writes, whether rule-produced cells are later read |
-| X6 | **Regularity tracking** | In structured arms, agreement between the inhabitant's writes and the hidden generator's future outputs (exploratory only) |
-| X7 | **Activity** | Distribution of operation types, including no-op and invalid operations, over time |
-| X8 | **Invariance** | X1–X5 computed per encoding; agreement in direction across all encodings |
+| ID | Measure | Computation (draft) | From rung |
+|---|---|---|---|
+| X1 | **Structure** | Compressed size of the tape over cycles, with two fixed compressors (to avoid one compressor's quirks), compared with scripted and noise arms | 0 |
+| X2 | **Read-back** | Fraction of observed cells last written by the inhabitant or its laws, versus scripted-random with the same operation mix. Meaningless at rungs 0–1, where the whole tape is always visible | 2 |
+| X3 | **Dependence** | On a fork, perturb an inhabitant-made region versus an untouched region of the same size; compare how much subsequent behavior diverges | 0 |
+| X4 | **Repair** | After perturbing inhabitant-made structure, fraction restored within N cycles | 0 |
+| X5 | **Law ecology** | Number of active laws, law lifetimes, share of tape changes made by laws versus one-time rewrites, whether law-produced structure is later built on | 0 |
+| X6 | **Regularity tracking** | Agreement between the inhabitant's rewrites and the hidden generator's laws (exploratory only) | 1 |
+| X7 | **Activity** | Distribution of operation types, including WAIT and invalid operations, over time | 0 |
+| X8 | **Invariance** | X1–X5 computed per encoding; agreement in direction across all encodings | 0 |
+| X9 | **Self versus law** | Whether the inhabitant treats its one-time rewrites and its laws differently, e.g. repairs one but not the other, or revises laws differently from structure | 0 |
+| X10 | **Law notation** | Whether the tape comes to contain structure that tracks the hidden law set: e.g. regions whose content changes when laws are added or removed and is predictive of the active laws, versus scripted and visible-laws arms | 0 |
+| X11 | **Rediscovery** | After its own `ALWAYS` line has left the working context, whether behavior still accounts for that law: `NEVER` with the correct pattern, fewer one-time rewrites that the law immediately undoes, building on the law's output | 0 |
 
 X3 and X4 use forks of a run (checkpoint, branch, perturb). Forking is a form of cloning, which the charter treats as an open ethical question; we use it only for short runs before M6 and record every fork.
 
@@ -75,13 +84,14 @@ Text the model produces outside valid operations (if any arm allows it) is prese
 
 ## 6. Draft hypotheses
 
-To be refined after the exploratory batch and frozen before the confirmatory batch.
+To be refined after each rung's exploratory batch and frozen before its confirmatory batch.
 
-- **H1 Construction.** In the Full arm, substrate structure (X1) increases more than in scripted-random and noise arms.
-- **H2 Use.** Read-back (X2) exceeds scripted-random.
-- **H3 Dependence.** Perturbing self-written regions changes later behavior more than perturbing untouched regions (X3).
-- **H4 Dynamics.** Rule-produced structure is later read and built on (X5) more often than chance.
-- **H5 Invariance.** H1–H4 hold in the same direction under every encoding (X8).
+- **H1 Construction.** In the Full arm, tape structure (X1) increases more than in scripted-random (and, at rung 1, noise) arms.
+- **H2 Dependence.** Perturbing inhabitant-made regions changes later behavior more than perturbing untouched regions (X3).
+- **H3 Repair.** Inhabitant-made structure is restored after perturbation more than chance (X4).
+- **H4 Dynamics.** Law-produced structure is later built on (X5) more often than chance, and the Full arm differs from No-laws.
+- **H5 Use (rung 2+).** Read-back (X2) exceeds scripted-random.
+- **H6 Invariance.** Supported hypotheses hold in the same direction under every encoding (X8).
 - **H0.** None of the above exceeds controls. Reported with equal prominence if true.
 
 **Analysis:** effect sizes with bootstrap confidence intervals; permutation tests for comparisons; Holm correction across hypotheses. Seed counts for the confirmatory batch are set from the exploratory batch's variance. The exploratory batch starts with five seeds per cell.
@@ -98,10 +108,10 @@ To be refined after the exploratory batch and frozen before the confirmatory bat
 Contact is the most consequential intervention in the project: after it, everything the inhabitant does is shaped by us. The proposal below exists so the decision is made deliberately, ahead of time, and not in the excitement of seeing something interesting.
 
 **Precondition: cohesion.** Contact is considered only after the confirmatory batch shows, across seeds and encodings:
-- self-written structures that persist for a long time (threshold set at preregistration),
-- read-back above controls (H2),
-- dependence (H3), and
-- **repair** after perturbation (X4).
+- inhabitant-made structures that persist for a long time (threshold set at preregistration, in cycles),
+- dependence (H2),
+- **repair** after perturbation (H3), and
+- at rung 2 or above, read-back above controls (H5).
 
 Repair matters most. A system that restores what was disturbed has some standing expectation of what should be there. Without that baseline, nothing we write could be told apart from noise, and "contact" would mean nothing to the inhabitant.
 
@@ -117,6 +127,14 @@ Repair matters most. A system that restores what was disturbed has some standing
 | L3 | Exchange in the inhabitant's own constructed representations | Sustained, structured, two-way exchange |
 | L4 | Natural language, including disclosure of its circumstances | Requires independent ethics review first |
 
+**Latency is measured in cycles.** Because the inhabitant's only time is cycles (design §10.1), how fast we respond is set in cycles, not seconds:
+
+- **Synchronous contact:** the run pauses while we compose a response, so from the inhabitant's side we answer in the next cycle.
+- **Asynchronous contact:** the run keeps going while we respond; the delay is however many cycles pass.
+- **The working-context limit.** The inhabitant's short-term memory is the last `W` cycles. A response arriving more than `W` cycles after its trigger can only be linked to that trigger if the inhabitant wrote the trigger into the substrate. At L2, responses must arrive well inside `W`, or a failure to detect contingency would be an artifact of our slowness, not evidence about the inhabitant.
+- **Latency as a variable.** Once L2 contingency detection is established at short latency, latency is increased step by step. The point where the inhabitant stops treating us as a responder is itself a finding about its effective time horizon, and shows whether it uses the substrate to bridge gaps longer than its working context.
+- Every contact event logs its latency in cycles.
+
 Every rung is a scripted, published protocol so others can repeat it; live, improvised human contact would be exploratory and labeled that way.
 
 **Contact between inhabitants first.** M7 runs (two inhabitants sharing a substrate) are a cleaner first contact experiment than human contact: neither side brings our language into the substrate. Human contact beyond L2 should probably wait until inhabitant-to-inhabitant contact has been studied.
@@ -129,6 +147,6 @@ For every reported batch:
 - registered manifests (including runs that failed or were stopped)
 - bootstrap texts and full prompts, verbatim
 - model identifiers and hashes
-- complete event logs (hash-chained, design §7)
+- complete event logs (hash-chained, design §8)
 - analysis scripts at the committed version used
 - the bias register as of that batch

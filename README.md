@@ -8,10 +8,11 @@ Genesis is an attempt to set up those conditions carefully, watch, and report wh
 
 ## The idea in brief
 
-- The inhabitant gets a substrate: a large array of meaningless symbols, some with hidden regularities, plus a noise-only control.
-- It can observe parts of it, write to it, and define rewrite rules that the engine keeps applying on every cycle. That lets it build dynamics, not just notes.
-- The substrate is its **only** long-term memory. Anything it keeps, it has to write down, so everything it builds is visible.
-- The same substrate is shown through several encodings that carry identical information. Only structure that appears under every encoding is credited to the inhabitant.
+- It starts from almost nothing: a small, blank tape of meaningless symbols, shown in full every cycle. No addresses, no numbers, no content.
+- It has one primitive in two durations: rewrite a pattern **once** (an action) or **always** (a law the engine keeps applying). Writing and physics are the same operation, differing only in how long they last.
+- The tape is its **only** long-term memory. Anything it keeps, it has to write down, so everything it builds is visible.
+- Further provisions (seeded content, a world bigger than it can see, live physics, other inhabitants) are added one rung at a time, and what each one changes is measured.
+- Every rung is shown through several encodings that carry identical information. Only structure that appears under every encoding is credited to the inhabitant.
 - We don't claim to measure consciousness. We measure construction, use, dependence and repair, automatically and against controls.
 
 ## Read these
