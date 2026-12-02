@@ -260,6 +260,8 @@ genesis/
 
 ## 15. Observatory (sketch)
 
+The outward-facing part, **dispatch** (drafting, approving and posting to X), is built first, in `observatory/dispatch/`. See [posts/README.md](../posts/README.md) and [D13](decisions.md). The viewer below is built alongside the rung 0 engine, since it needs event logs to show.
+
 - Time-lapse replay of the tape and law list at human pace, with scrubbing.
 - Automated measures plotted over cycles, alongside control runs.
 - Run IDs only ([D9](decisions.md)); raw events, measures and human interpretation kept visibly separate.

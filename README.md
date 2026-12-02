@@ -24,6 +24,7 @@ Genesis is an attempt to set up those conditions carefully, watch, and report wh
 | [Design](research/design.md) | Substrate engine, encodings, operations, logging, runtime |
 | [Bias register](research/bias-register.md) | Every structural choice that could shape results, out in the open |
 | [Decision log](research/decisions.md) | What was decided, when, and why |
+| [Dispatch](posts/README.md) | How we post about the project, and the [style guide](posts/STYLE.md) the drafting model follows |
 
 ## Principles
 

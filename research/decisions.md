@@ -124,6 +124,17 @@ The design starts from almost nothing and adds one provision per rung, measuring
 - Exact-match `NEVER` would make forgotten laws impossible to undo, a loss of control we didn't intend.
 - Without recent tapes in context, the inhabitant could not perceive dynamics at all. This gap existed whether laws were hidden or visible.
 
+## D13 — How dispatch works
+**Date:** 2026-12-01 · **Status:** accepted · **Implements:** D8
+
+- **Drafting is automated** with the Claude API (Claude Opus 5.5), from committed sources only: decision-log entries, bias-register entries, milestone tags and operator notes. The drafting instructions are the public [style guide](../posts/STYLE.md).
+- **The model writes post bodies only.** The system adds the label and a single link to the exact commit, so links can't be invented. A post can't go out until that commit is pushed.
+- **Approval and publishing need a person at the keyboard**, with explicit confirmation each time. Editing a draft after approval voids the approval.
+- **Posts go out through the X API** from this Mac, on a dedicated project account. Keys are stored in the macOS Keychain, never in the repo.
+- **Every published post is archived** in `posts/published/`.
+
+**Why:** drafting is the tedious part and can be automated safely; publishing is the irreversible part and stays human. Automated drafting brings its own bias (B22), which the checks and the human gate are there to catch.
+
 ---
 
 ## Open decisions
@@ -139,4 +150,4 @@ The design starts from almost nothing and adds one provision per rung, measuring
 - **Contact:** preconditions and the step-by-step ladder are drafted in methodology §8; nothing is approved.
 - **License** for the public repository (code and data may want different licenses).
 - **When to go public:** now (design in the open) or at a milestone.
-- **Dispatch system:** drafting model, approval flow, X API versus manual posting, where large run logs are hosted.
+- **Run-log hosting:** where large run logs are published (GitHub releases, a dataset host).
