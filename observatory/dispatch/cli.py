@@ -7,10 +7,11 @@ the keyboard: both ask for confirmation on the terminal.
 from __future__ import annotations
 
 import argparse
+import secrets
 import sys
 from datetime import datetime, timezone
 
-from . import credentials
+from . import credentials, xoauth
 from .config import load_config
 from .drafter import DraftError, draft_event
 from .lint import weighted_length
@@ -125,7 +126,7 @@ def cmd_reject(args, cfg) -> int:
 
 
 def cmd_publish(args, cfg) -> int:
-    from .xclient import XClient  # imported here so other commands never touch X credentials
+    from .xclient import XClient, XError  # imported here so other commands never touch X credentials
 
     draft = load(args.draft_id, cfg)
     texts = preflight(draft, cfg)
@@ -134,7 +135,13 @@ def cmd_publish(args, cfg) -> int:
     if not _confirm("\nType 'post' to publish: ", "post"):
         print("Not published.")
         return 1
-    publish(draft, cfg, XClient())
+    try:
+        publish(draft, cfg, XClient(cfg))
+    except XError as e:
+        print(f"Not posted: {e}", file=sys.stderr)
+        if draft.published:
+            print(f"{len(draft.published)} post(s) went out; run publish again to resume.", file=sys.stderr)
+        return 1
     for p in draft.published:
         print(f"Posted: {p.url}")
     return 0
@@ -145,10 +152,53 @@ def cmd_credentials(args, cfg) -> int:
         for name, present in credentials.status().items():
             print(f"{name:24} {'set' if present else 'missing'}")
         return 0
-    names = credentials.X_KEYS if args.which == "x" else (credentials.ANTHROPIC_KEY,)
+    if args.action == "authorize":
+        return _authorize_x(cfg)
     print(f"Paste each value; input is hidden. Stored in Keychain under '{credentials.SERVICE}'.")
-    credentials.prompt_and_store(names)
-    print("Stored.")
+    if args.which == "x":
+        credentials.prompt_x_client()
+        print("Stored. Next: uv run genesis-dispatch credentials authorize x")
+    else:
+        credentials.prompt_anthropic()
+        print("Stored.")
+    return 0
+
+
+def _authorize_x(cfg) -> int:
+    """One-time OAuth 2.0 consent for the project account; stores only the refresh token."""
+    if not cfg.x_handle:
+        print("Set x_handle in posts/config.json first.", file=sys.stderr)
+        return 1
+    client_id, client_secret = credentials.x_client()
+    verifier, challenge = xoauth.pkce_pair()
+    state = secrets.token_urlsafe(24)
+    url = xoauth.authorize_url(client_id, cfg.x_redirect_uri, state, challenge)
+    print(f"Open this URL in a browser that is logged in to X as @{cfg.x_handle}")
+    print("(a private window logged in only to that account is safest), then approve:\n")
+    try:
+        if xoauth.is_loopback(cfg.x_redirect_uri):
+            with xoauth.CallbackServer(cfg.x_redirect_uri) as server:
+                print(url + "\n\nWaiting for the browser to come back (5 minutes)...")
+                callback = server.wait(300)
+        else:
+            print(url)
+            callback = input("\nPaste the full URL the browser ended up on: ")
+        code = xoauth.parse_callback(callback, state)
+        tokens = xoauth.exchange_code(client_id, client_secret, code, verifier, cfg.x_redirect_uri)
+        who = xoauth.username(tokens.access_token)
+    except (xoauth.AuthError, OSError) as e:
+        print(f"Not authorized: {e}", file=sys.stderr)
+        return 1
+    if who.lower() != cfg.x_handle.lower():
+        xoauth.revoke(tokens.refresh_token or tokens.access_token, client_id, client_secret)
+        print(f"That authorized @{who}, not @{cfg.x_handle}. Token revoked, nothing stored.\n"
+              f"Log in as @{cfg.x_handle} and run this again.", file=sys.stderr)
+        return 1
+    if not tokens.refresh_token:
+        print("X returned no refresh token (offline.access missing). Nothing stored.", file=sys.stderr)
+        return 1
+    credentials.store(credentials.X_REFRESH_TOKEN, tokens.refresh_token)
+    print(f"Authorized as @{who}. Refresh token stored in Keychain.")
     return 0
 
 
@@ -182,14 +232,17 @@ def main(argv: list[str] | None = None) -> int:
         sp.add_argument("draft_id")
         sp.set_defaults(fn=fn)
 
-    c = sub.add_parser("credentials", help="store or check API credentials in Keychain")
-    c.add_argument("action", choices=["set", "status"])
+    c = sub.add_parser("credentials", help="store, authorize or check credentials in Keychain")
+    c.add_argument("action", choices=["set", "status", "authorize"])
     c.add_argument("which", nargs="?", choices=["x", "anthropic"])
     c.set_defaults(fn=cmd_credentials)
 
     args = p.parse_args(argv)
-    if args.command == "credentials" and args.action == "set" and not args.which:
-        p.error("credentials set needs 'x' or 'anthropic'")
+    if args.command == "credentials":
+        if args.action == "set" and not args.which:
+            p.error("credentials set needs 'x' or 'anthropic'")
+        if args.action == "authorize" and args.which != "x":
+            p.error("only 'credentials authorize x' exists")
     cfg = load_config()
     try:
         return args.fn(args, cfg)

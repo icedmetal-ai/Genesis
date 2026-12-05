@@ -1,6 +1,7 @@
 {
   "repo_url": "https://github.com/icedmetal-ai/Genesis",
   "x_handle": "genesis_logger",
+  "x_redirect_uri": "http://127.0.0.1:48217/callback",
   "model": "claude-opus-5-5",
   "effort": "medium",
   "max_thread_posts": 4

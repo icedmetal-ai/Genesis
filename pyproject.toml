@@ -8,7 +8,6 @@ dependencies = [
     "pydantic>=2.9",
     "keyring>=25",
     "requests>=2.32",
-    "requests-oauthlib>=2.0",
 ]
 
 [project.scripts]

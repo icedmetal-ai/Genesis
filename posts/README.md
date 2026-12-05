@@ -13,17 +13,26 @@ How Project Genesis posts to X. Rules are in [decision D8 and D13](../research/d
 
 ## One-time setup
 
-1. Create the project's X account and an X developer app with read and write permission. Generate the API key and secret plus an access token and secret for the project account.
-2. Store them in the macOS Keychain (input is hidden):
+1. Create the project's X account. In the X developer console ([console.x.com](https://console.x.com)), create an app and set up **user authentication (OAuth 2.0)**:
+   - permissions: **Read and write**;
+   - type of app: **Web App, Automated App or Bot** (this gives you a client secret; **Native App** also works, without one);
+   - callback URL: `http://127.0.0.1:48217/callback` (must match `x_redirect_uri` in [config.json](config.json));
+   - website URL: the repository.
+2. Store the app's OAuth 2.0 **Client ID** and **Client Secret** in the macOS Keychain (input is hidden):
    ```bash
    uv run genesis-dispatch credentials set x
    ```
-3. Store an Anthropic API key, or export `ANTHROPIC_API_KEY` instead:
+3. Authorize the project account once. The command prints a link; open it in a browser logged in to X as the project account (a private window logged in only to that account is safest) and approve. The browser returns to `127.0.0.1` on this Mac, the tool checks which account was authorized, and stores only a refresh token in Keychain. If it was the wrong account, the token is revoked and nothing is stored.
+   ```bash
+   uv run genesis-dispatch credentials authorize x
+   ```
+   If the callback port is taken, change `x_redirect_uri` in config.json and in the app's settings to match. A non-loopback callback URL also works: the tool then asks you to paste the URL the browser ended up on.
+4. Store an Anthropic API key, or export `ANTHROPIC_API_KEY` instead:
    ```bash
    uv run genesis-dispatch credentials set anthropic
    ```
-4. Once the repo is public, set `repo_url` and `x_handle` in [config.json](config.json).
-5. Profile photo and header are [profile.png](../observatory/brand/profile.png) and [header.png](../observatory/brand/header.png), drawn from the rung-0 tape by [make_images.py](../observatory/brand/make_images.py): a uniform tape, because nothing has happened yet. If the header is ever redrawn from a real run, announce it in a post with the run ID.
+5. Set `repo_url` and `x_handle` in [config.json](config.json). Before every publish, the tool confirms the authorized account is `x_handle` and refuses to post otherwise.
+6. Profile photo and header are [profile.png](../observatory/brand/profile.png) and [header.png](../observatory/brand/header.png), drawn from the rung-0 tape by [make_images.py](../observatory/brand/make_images.py): a uniform tape, because nothing has happened yet. If the header is ever redrawn from a real run, announce it in a post with the run ID.
 
 ## Commands
 
@@ -37,13 +46,14 @@ uv run genesis-dispatch show <draft-id>       # exact text, character counts, ch
 uv run genesis-dispatch approve <draft-id>
 uv run genesis-dispatch reject <draft-id>
 uv run genesis-dispatch publish <draft-id>
+uv run genesis-dispatch credentials authorize x
 uv run genesis-dispatch credentials status
 ```
 
 ## Costs
 
 - Drafting: one Claude Opus 5.5 call per event.
-- Posting: X's API is pay-per-use. At the time of writing, third-party sources put it at about $0.015 per post, or $0.20 for a post containing a link; check X's own pricing page. Each thread carries one link, on its last post.
+- Posting: X's API is pay-per-use. Each publish also makes one account check (`users/me`) before posting. At the time of writing, third-party sources put it at about $0.015 per post, or $0.20 for a post containing a link; check X's own pricing page. Each thread carries one link, on its last post.
 
 ## Post ideas
 
