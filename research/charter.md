@@ -36,7 +36,7 @@ A system can show any of these without the others. Eloquent text about any of th
 
 Because weights are frozen and the substrate is the only long-term memory ([D3](decisions.md)), the subject of study is the **whole system**: model, working context, substrate and engine together. If anything develops, it develops in that system, not in the model. Reports will say "the run" or "the system", not "the model learned".
 
-`Chase` is a private nickname for the first inhabitant. It is never used inside the experiment or in public material. The observatory, reports and posts refer to run IDs only, to keep observers from reading a person into the data ([D9](decisions.md)).
+`Chase` is a private nickname for the first inhabitant, named here only so the bias it carries is disclosed (B15). It is never used inside the experiment, the observatory, reports or posts, which refer to run IDs only, to keep observers from reading a person into the data ([D9](decisions.md)).
 
 ## 5. Results we will report
 

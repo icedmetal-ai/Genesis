@@ -43,3 +43,7 @@ uv run genesis-dispatch credentials status
 
 - Drafting: one Claude Opus 5.5 call per event.
 - Posting: X's API is pay-per-use. At the time of writing, third-party sources put it at about $0.015 per post, or $0.20 for a post containing a link; check X's own pricing page. Each thread carries one link, on its last post.
+
+## Post ideas
+
+Topics waiting for their moment are kept in [ideas.md](ideas.md).

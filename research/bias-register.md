@@ -29,7 +29,7 @@ Each entry lists what the choice supplies, why we accept it anyway, and how we m
 |---|---|---|---|---|---|
 | B13 | The co-designer is an AI | Claude helped design these conditions and has its own trained views about AI minds, which may shape what conditions and measures seem natural | Practical collaboration | Disclosed here; all design decisions logged with reasons; outside reviewers invited | accepted |
 | B14 | Observer expectations | People reading transcripts see what they hope or fear to see | Humans read the data eventually | Automated measures computed and frozen before anyone reads transcripts; observatory shows run IDs, not names | mitigated |
-| B15 | Naming the inhabitant ("Chase") | Encourages seeing a person | Useful shorthand for the owner | Name never enters the experiment or public material; observatory, reports and posts use run IDs only ([D9](decisions.md)) | mitigated |
+| B15 | Naming the inhabitant ("Chase") | Encourages seeing a person | Useful shorthand for the owner | Name is disclosed here and never enters the experiment; observatory, reports and posts use run IDs only ([D9](decisions.md)) | mitigated |
 | B16 | Selective reporting | Only interesting runs get shared | Natural temptation, especially for public posts | Every run registered before it starts; all registered runs reported | mitigated |
 | B17 | Engineer-grade rigor | Fewer formal safeguards than a published study | Honest scope of the project | Exploratory versus confirmatory labeled on every claim; raw data published so others can check | accepted |
 | B18 | Any contact by researchers | Our presence, concepts and language | Contact may be a follow-on experiment | Contact only on forked runs with an uncontacted control; see methodology §8 | open |

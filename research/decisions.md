@@ -83,7 +83,7 @@ Constraints:
 ## D9 — Run IDs in public, not a name
 **Date:** 2026-11-24 · **Status:** accepted
 
-Public posts, reports and the observatory refer to inhabitants by run ID only. "Chase" stays a private nickname and never appears in the experiment or in public material.
+Public posts, reports and the observatory refer to inhabitants by run ID only. "Chase" stays a private nickname: it is disclosed in the bias register (B15) and never appears in the experiment, the observatory, reports or posts.
 
 **Why:** a name invites readers (and us) to see a person in the data before the data says anything (B15).
 
@@ -137,6 +137,15 @@ The design starts from almost nothing and adds one provision per rung, measuring
 
 ---
 
+## D14 — Design in the open
+**Date:** 2026-12-04 · **Status:** accepted · **Implements:** D8
+
+The repository is public from M0, before any inhabitant has run. The design, bias register and decision log are published while they are still changing, so anyone can see what was decided before the data existed, and what changed afterward.
+
+**Why:** registering the design publicly before results is the strongest protection against fitting the story to the data, and it lets others replicate or criticize the setup early.
+
+---
+
 ## Open decisions
 
 - **Rung 0 parameters:** tape size, alphabet size, law limits, working-context size (design §16).
@@ -149,5 +158,4 @@ The design starts from almost nothing and adds one provision per rung, measuring
 - **Disclosure:** whether, when and how the inhabitant is told its circumstances.
 - **Contact:** preconditions and the step-by-step ladder are drafted in methodology §8; nothing is approved.
 - **License** for the public repository (code and data may want different licenses).
-- **When to go public:** now (design in the open) or at a milestone.
 - **Run-log hosting:** where large run logs are published (GitHub releases, a dataset host).
