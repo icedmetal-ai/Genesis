@@ -8,7 +8,7 @@ This is an engineering experiment run with as much honesty as we can manage, not
 
 A **run** is one inhabitant operating on one substrate for a bounded number of cycles. A run is fully specified by its **manifest**:
 
-- model (family, size, revision hash, quantization, tokenizer), and base or instruction-tuned
+- model profile (design §13.1): backend and runtime version, model family, size, revision or weights hash, quantization, tokenizer, chat template, context size, and base or instruction-tuned
 - inference settings (sampler, temperature, max tokens, seed where supported)
 - substrate seed and generator settings (structured or noise-only)
 - encoding (§3) and rendering seed (glyph mapping)

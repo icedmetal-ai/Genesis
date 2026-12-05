@@ -237,7 +237,7 @@ The model is a text generator; it can do nothing except produce text. Its only p
 ```
 genesis/
   research/      charter, methodology, design, bias register, decisions
-  inference/     backends, benchmarks, model manifests
+  inference/     backends, benchmarks, model profiles (§13.1)
   substrate/     engine, laws, generator, encodings, parser
   cognition/     runtime loop, bootstrap texts, working context
   experiments/   manifests, run registry, tripwires, analysis scripts
@@ -245,6 +245,49 @@ genesis/
   preservation/  checkpoint and restore
   tests/
 ```
+
+### 13.1 Swapping the model without touching code
+
+Anyone following along should be able to put a different model in the inhabitant's place by editing a file, not code ([D15](decisions.md)). Every other part of a run stays the same, so differences between runs can be attributed to the model.
+
+**Model profiles.** A model is described by a small profile file in `inference/models/`, and a run manifest names the profile it uses. Profiles are shareable: a person who gets a model working can publish its profile and others can reuse it.
+
+```yaml
+# inference/models/example-8b-base.yaml
+backend: http                  # mlx | http | anthropic | scripted
+endpoint: http://127.0.0.1:8080
+api: completions               # completions (base models) | chat (instruction-tuned)
+model: example-8b-base-q8      # the id the backend expects
+kind: base                     # base | instruct; selects the bootstrap protocol
+context_tokens: 8192
+weights_sha256: null           # filled in by check-model when the weights are local
+sampling: {temperature: 1.0, top_p: 1.0, max_tokens: 256, seed: 7}
+```
+
+**Backends.** A backend is a small adapter: text in, text out. Choosing a model within a backend is configuration; only a new kind of backend needs code.
+
+| Backend | Covers | Notes |
+|---|---|---|
+| `mlx` | Local models in-process via MLX-LM | Default on the project's own hardware, verified at M1 |
+| `http` | Any local server speaking the widely shared completions/chat HTTP API: llama.cpp's server, Ollama, LM Studio, vLLM, MLX-LM's server | Covers most home setups, on any OS |
+| `anthropic` | Claude models, through the official SDK | Hosted: see below |
+| `scripted` | The Scripted-random and Scripted-heuristic arms | Controls run through exactly the same loop as models |
+
+**What stays fixed when the model changes.** The engine, rung, encodings, parser, working-context rendering, budgets in cycles and tripwires. The bootstrap text is fixed per model *kind* (base or instruction-tuned), never tuned per model. The parser is never loosened for a particular model: a model that struggles to produce valid operations shows up as a high invalid rate, which is a finding about the model. A different bootstrap or parser is a different arm, with its own manifest entry (B29).
+
+**What is recorded automatically.** Backend and runtime version, model id, weights hash where the weights are local, quantization, tokenizer, a hash of the chat template where one is applied, context size and sampling settings. Two runs of the same weights on different runtimes are not assumed to be the same model (B28).
+
+**Checks before a run.** `check-model <profile>` confirms, without starting a run:
+
+- the backend answers and returns text;
+- the bootstrap plus `W` recent tapes fit in the context window. If they don't, it refuses; it never silently truncates. A smaller `W` is allowed but recorded, since it changes the inhabitant's short-term memory (B9);
+- each glyph's token count under the model's tokenizer (B2). Where a backend can't tokenize, the check says so and the counts are recorded as estimated;
+- whether the backend honors a sampling seed;
+- one short dry episode on a throwaway tape, logged as a check, never as data.
+
+**Hosted models.** The controller, not the inhabitant, makes the call, so the inhabitant still has no network or tools (§12). But the rendered tape goes to a third party, and a hosted model can change without notice, so runs on hosted models are flagged as not reproducible in their manifests. The project's own experimental runs use local models (D7).
+
+**For people running at home.** Budgets and tripwires are on by default. Our approval gates (charter §8) govern our runs, not anyone else's. A replication is most useful when it publishes its manifest, profile and log in the same package format as ours (methodology §9), so results can be compared like for like.
 
 ## 14. M2 test plan (rung 0 engine, scripted actors only)
 

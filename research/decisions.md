@@ -146,6 +146,15 @@ The repository is public from M0, before any inhabitant has run. The design, bia
 
 ---
 
+## D15 — Models are swapped by configuration
+**Date:** 2026-12-04 · **Status:** accepted · **Refines:** D7
+
+The inhabitant's model is chosen by a profile file named in the run manifest, not by code. Backends cover in-process MLX, any local server speaking the widely shared completions/chat HTTP API, Claude through the official SDK, and the scripted control arms. Everything else in a run stays fixed when the model changes, including the bootstrap text for that kind of model. A `check-model` command verifies a profile before any run (design §13.1).
+
+**Why:** people following along should be able to try their own models without touching code, which widens who can experiment and how many models get tested. We need the same thing ourselves: several model families (B1) and base versus instruction-tuned (B11). Routing the scripted controls through the same interface means controls and models share one loop. Swapping brings two new biases, runtime differences (B28) and per-model prompt tuning (B29), both recorded.
+
+---
+
 ## Open decisions
 
 - **Rung 0 parameters:** tape size, alphabet size, law limits, working-context size (design §16).

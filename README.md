@@ -31,4 +31,4 @@ Genesis is an attempt to set up those conditions carefully, watch, and report wh
 - We are not trying to make an AI *appear* conscious.
 - Negative results are results.
 - Every bias we know about is listed. Every run is registered before it starts and reported afterward.
-- Built so others can rerun it.
+- Built so others can rerun it, with their own model: swapping the model is a config change, not a code change ([design §13.1](research/design.md#131-swapping-the-model-without-touching-code); planned, not yet built).
