@@ -14,3 +14,6 @@ checkpoints/
 
 # macOS
 .DS_Store
+
+# Dispatch drafts stay local until approved and published (posts/published/ is the record)
+posts/drafts/*.json

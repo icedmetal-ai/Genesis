@@ -23,6 +23,7 @@ How Project Genesis posts to X. Rules are in [decision D8 and D13](../research/d
    uv run genesis-dispatch credentials set anthropic
    ```
 4. Once the repo is public, set `repo_url` and `x_handle` in [config.json](config.json).
+5. Profile photo and header are [profile.png](../observatory/brand/profile.png) and [header.png](../observatory/brand/header.png), drawn from the rung-0 tape by [make_images.py](../observatory/brand/make_images.py): a uniform tape, because nothing has happened yet. If the header is ever redrawn from a real run, announce it in a post with the run ID.
 
 ## Commands
 
