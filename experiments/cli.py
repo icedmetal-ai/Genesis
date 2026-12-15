@@ -232,6 +232,53 @@ def cmd_batch(args) -> int:
     return 1 if failures else 0
 
 
+def _launch(args, manifest) -> str:
+    """Register and run one manifest in a child process (sandboxed unless --no-sandbox). Returns its state."""
+    run_dir = Registry(args.runs).register(manifest)
+    flag = ["--no-sandbox"] if args.no_sandbox else []
+    subprocess.run([sys.executable, "-m", "experiments.cli", "--runs", str(args.runs), "run",
+                    str(run_dir / "manifest.yaml"), *flag], capture_output=True, text=True)
+    return (read_status(run_dir) or {"state": "failed to start"})["state"]
+
+
+def cmd_fork(args) -> int:
+    from .fork import fork_manifest, load_parent
+
+    m = fork_manifest(load_parent(args.runs, args.run_id), args.at, args.region, args.cycles, args.length, args.seed)
+    state = _launch(args, m)
+    print(f"{m.run_id()}: {state}")
+    return 0 if state == "completed" else 1
+
+
+def cmd_dependence(args) -> int:
+    """X3 and X4: three forks at one checkpoint (made region, untouched region, no perturbation)."""
+    from .fork import dependence_report, fork_manifest, load_parent, write_report
+
+    from .fork import choose_region, made_mask
+
+    parent = load_parent(args.runs, args.run_id)
+    mask = made_mask(args.runs / args.run_id, args.at)
+    try:  # check both regions exist before launching anything
+        made, untouched = (choose_region(mask, args.length, r)[0] for r in ("made", "untouched"))
+    except ValueError as e:
+        print(f"can't run X3 here: {e}", file=sys.stderr)
+        return 2
+    print(f"made region at cell {made}, untouched region at cell {untouched}, {args.length} cells each")
+    dirs = {}
+    for region in ("none", "made", "untouched"):
+        m = fork_manifest(parent, args.at, region, args.cycles, args.length, args.seed)
+        state = _launch(args, m)
+        print(f"  {region:10} {m.run_id():40} {state}", flush=True)
+        if state != "completed":
+            return 1
+        dirs[region] = args.runs / m.run_id()
+    report = dependence_report(dirs["made"], dirs["untouched"], dirs["none"], window=args.cycles)
+    path = write_report(args.runs / args.run_id, args.at, report)
+    print(json.dumps({k: report[k] for k in ("X3_dependence", "X4_repair")}, indent=2))
+    print(f"wrote {path}")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="genesis", description=__doc__)
     p.add_argument("--runs", type=Path, default=DEFAULT_RUNS, help="runs directory (default: runs/)")
@@ -278,6 +325,21 @@ def main(argv: list[str] | None = None) -> int:
     bp.add_argument("--jobs", type=int, default=1, help="runs at once (default 1)")
     bp.add_argument("--no-sandbox", action="store_true", help="run without isolation (recorded)")
     bp.set_defaults(fn=cmd_batch)
+
+    for name, fn, help_ in (
+        ("fork", cmd_fork, "continue a run from a checkpoint with one perturbation"),
+        ("dependence", cmd_dependence, "X3/X4: fork at a checkpoint three ways and compare"),
+    ):
+        fp = sub.add_parser(name, help=help_)
+        fp.add_argument("run_id")
+        fp.add_argument("--at", type=int, required=True, help="a cycle the parent checkpointed")
+        if name == "fork":
+            fp.add_argument("--region", choices=["made", "untouched", "none"], required=True)
+        fp.add_argument("--cycles", type=int, default=100, help="cycles to run after the fork point")
+        fp.add_argument("--length", type=int, default=8, help="cells to perturb")
+        fp.add_argument("--seed", type=int, default=0, help="seed for the perturbation's new symbols")
+        fp.add_argument("--no-sandbox", action="store_true", help="run without isolation (recorded)")
+        fp.set_defaults(fn=fn)
 
     args = p.parse_args(argv)
     return args.fn(args)

@@ -57,6 +57,27 @@ class Tripwires(BaseModel, frozen=True):
     resources: TripwireSpec = TripwireSpec(window=50, threshold=5)  # every `window` cycles; min free GB
 
 
+LATER_FIELDS = ("fork",)  # added after runs were registered; omitted from the hash when unset
+
+
+def _without_unset(d: dict) -> dict:
+    return {k: v for k, v in d.items() if not (k in LATER_FIELDS and v is None)}
+
+
+Region = Literal["made", "untouched", "none"]
+
+
+class ForkSpec(BaseModel, frozen=True):
+    """A run that continues another from one of its checkpoints, with one perturbation (X3, X4)."""
+
+    parent: str  # parent run ID
+    parent_manifest_hash: str
+    at: int = Field(ge=0)  # a cycle the parent checkpointed
+    region: Region
+    length: int = Field(8, ge=1)
+    seed: int = 0
+
+
 class Manifest(BaseModel, frozen=True):
     schema_version: int = 1
     rung: Literal[0] = 0
@@ -69,12 +90,17 @@ class Manifest(BaseModel, frozen=True):
     checkpoint_every: int = Field(100, ge=1)
     tripwires: Tripwires = Tripwires()
     exploratory: bool = True
+    fork: ForkSpec | None = None
     notes: str = ""
 
     @model_validator(mode="after")
     def _arm_matches_actor(self) -> "Manifest":
         if self.arm.startswith("scripted") and self.actor.kind != self.arm:
             raise ValueError(f"arm {self.arm} needs actor kind {self.arm}")
+        if self.fork and self.budgets.cycles <= self.fork.at:
+            raise ValueError("a fork's cycle budget must run past its fork point")
+        if self.fork and self.amnesic:
+            raise ValueError("an amnesic run has nothing persistent to fork")
         if self.actor.kind == "model" and not self.actor.profile:
             raise ValueError("a model actor needs a profile")
         if self.free_write:
@@ -89,7 +115,8 @@ class Manifest(BaseModel, frozen=True):
     # -- derived ----------------------------------------------------------------
 
     def canonical(self) -> str:
-        return json.dumps(self.model_dump(mode="json"), sort_keys=True, separators=(",", ":"))
+        # Fields added later are left out when unset, so earlier manifests keep their hashes and run IDs.
+        return json.dumps(_without_unset(self.model_dump(mode="json")), sort_keys=True, separators=(",", ":"))
 
     def hash(self) -> str:
         return hashlib.sha256(self.canonical().encode()).hexdigest()
@@ -122,7 +149,7 @@ def load(path: Path) -> Manifest:
 
 
 def dump(manifest: Manifest) -> str:
-    return yaml.safe_dump(manifest.model_dump(mode="json"), sort_keys=False)
+    return yaml.safe_dump(_without_unset(manifest.model_dump(mode="json")), sort_keys=False)
 
 
 class Registry:

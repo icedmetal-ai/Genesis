@@ -8,11 +8,12 @@ out identical; anything else means the log or the engine is wrong.
 
 from __future__ import annotations
 
+import hashlib
 from collections.abc import Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from substrate.engine import Engine
+from substrate.engine import Engine, Law
 from substrate.ops import from_json
 
 from .log import EventLog
@@ -55,6 +56,19 @@ def states(run_dir: Path, report: ReplayReport | None = None) -> Iterator[CycleS
     manifest, log = open_run(run_dir)
     report = report if report is not None else ReplayReport()
     engine = Engine.blank(manifest.params, manifest.start_symbol())
+    if manifest.fork:
+        # A fork starts from its parent's state plus one perturbation: begin from its first snapshot,
+        # and check that undoing the perturbation gives back the parent's tape at the fork point.
+        first = next(log.events({"snapshot"}))
+        laws = [Law(tuple(p), tuple(r)) for p, r in first.payload["laws"]]
+        engine = Engine(manifest.params, list(bytes.fromhex(first.payload["tape"])), laws)
+        pert = next((e.payload for e in log.events({"operator"}) if e.payload.get("action") == "perturb"), None)
+        if pert is not None:
+            undone = list(engine.tape)
+            for i, v in zip(pert["cells"], pert["before"]):
+                undone[i] = v
+            if hashlib.sha256(bytes(undone)).hexdigest() != pert["parent_tape_hash"]:
+                report.mismatches.append("fork start does not match the parent's tape at the fork point")
     initial = engine.state()
     current: CycleState | None = None
     try:

@@ -117,19 +117,58 @@ class Runner:
         if (run_dir / "events.sqlite").exists():
             raise RuntimeError(f"{self.run_id} has already started; use resume.")
         isolation = self._check_isolation()
+        fork = self._fork_start() if self.manifest.fork else None  # read the parent before writing anything
         self.log = EventLog(run_dir / "events.sqlite")
-        self.engine = Engine.blank(self.params, self.manifest.start_symbol())
-        self.initial_state = self.engine.state()
-        self.ctx = WorkingContext(self.params.w)
-        self.ctx.append(Record(None, None, tuple(self.engine.tape)))
         self.tripwires = TripwireSet(self.manifest.tripwires, run_dir, self.manifest.budgets.disk_mb)
-        self.cycle, self.tokens_used, self.wall_used = 0, 0, 0.0
-        self.log.append(0, "manifest", {"manifest": self.manifest.model_dump(mode="json"),
-                                        "hash": self.manifest.hash(), "run_id": self.run_id,
-                                        "isolation": isolation})
+        self.wall_used = 0.0
+        if fork is None:
+            self.engine = Engine.blank(self.params, self.manifest.start_symbol())
+            self.ctx = WorkingContext(self.params.w)
+            self.ctx.append(Record(None, None, tuple(self.engine.tape)))
+            self.cycle, self.tokens_used = 0, 0
+        else:
+            self.engine, self.ctx, self.cycle, self.tokens_used, perturbation = fork
+        self.initial_state = self.engine.state()
+        self.log.append(self.cycle, "manifest", {"manifest": self.manifest.model_dump(mode="json"),
+                                                 "hash": self.manifest.hash(), "run_id": self.run_id,
+                                                 "isolation": isolation})
+        if fork is not None:
+            self.log.append(self.cycle, "operator", perturbation)
         self._snapshot()
         self.log.commit()
         return self._guarded_loop()
+
+    def _fork_start(self):
+        """Continue the parent from its checkpoint at the fork point, then apply the one perturbation."""
+        from .fork import choose_region, made_mask, perturb
+
+        f = self.manifest.fork
+        parent_dir = self.registry.runs_dir / f.parent
+        parent = load_manifest(parent_dir / "manifest.yaml")
+        if parent.hash() != f.parent_manifest_hash:
+            raise RuntimeError("parent manifest does not match the fork's record of it")
+        path = ckpt.path_for(parent_dir / "checkpoints", f.at)
+        if not path.exists():
+            raise RuntimeError(f"parent has no checkpoint at cycle {f.at}; fork at a checkpointed cycle")
+        data = ckpt.load(path)
+        engine = Engine.from_state(self.params, data["engine"])
+        ctx = WorkingContext.from_json(self.params.w, data["context"])
+        self.actor.set_state(data["actor"])
+        cells, before, after = [], [], []
+        if f.region != "none":
+            start, length = choose_region(made_mask(parent_dir, f.at), f.length, f.region)
+            cells, after = perturb(engine.tape, start, length, self.params.k, f.seed)
+            before = [engine.tape[i] for i in cells]
+            for i, v in zip(cells, after):
+                engine.tape[i] = v
+            # The current tape in the working context is the perturbed one: the change happened between cycles.
+            last = ctx.records[-1]
+            ctx.records[-1] = Record(last.op_text, last.result, tuple(engine.tape))
+        engine.check_invariants()
+        perturbation = {"action": "perturb", "parent": f.parent, "at": f.at, "region": f.region,
+                        "cells": cells, "before": before, "after": after,
+                        "parent_tape_hash": hashlib.sha256(bytes(data["engine"]["tape"])).hexdigest()}
+        return engine, ctx, f.at, data["tokens_used"], perturbation
 
     def resume(self) -> Status:
         status = read_status(self.run_dir)
