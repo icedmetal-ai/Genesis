@@ -138,9 +138,20 @@ def cmd_publish(args, cfg) -> int:
     from .xclient import XClient, XError  # imported here so other commands never touch X credentials
 
     draft = load(args.draft_id, cfg)
-    texts = preflight(draft, cfg)
-    print(f"About to post {len(texts)} post(s) to @{cfg.x_handle}:")
-    _print_draft(draft, cfg)
+    if draft.status == "draft":
+        # Approve and publish in one sitting: two separate confirmations, same as the two commands.
+        _print_draft(draft, cfg)
+        if not _confirm("\nApprove exactly this text? [y/N] ", "y"):
+            print("Not approved, not published.")
+            return 1
+        approve(draft, cfg)
+        print(f"Approved {draft.id}.")
+        texts = preflight(draft, cfg)
+        print(f"\nAbout to post {len(texts)} post(s) to @{cfg.x_handle}.")
+    else:
+        texts = preflight(draft, cfg)
+        print(f"About to post {len(texts)} post(s) to @{cfg.x_handle}:")
+        _print_draft(draft, cfg)
     if not _confirm("\nType 'post' to publish: ", "post"):
         print("Not published.")
         return 1
@@ -240,7 +251,7 @@ def main(argv: list[str] | None = None) -> int:
         ("show", cmd_show, "show a draft as it would be posted, with checks"),
         ("approve", cmd_approve, "approve a draft (asks for confirmation)"),
         ("reject", cmd_reject, "reject a draft"),
-        ("publish", cmd_publish, "post an approved draft to X (asks for confirmation)"),
+        ("publish", cmd_publish, "post a draft to X; approves it first if needed (asks for both confirmations)"),
     ):
         sp = sub.add_parser(name, help=help_)
         sp.add_argument("draft_id")

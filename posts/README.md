@@ -8,7 +8,7 @@ How Project Genesis posts to X. Rules are in [decision D8 and D13](../research/d
 2. **Drafting** (can run unattended): Claude drafts post bodies as structured JSON. The system adds the label in front and one link to the exact commit at the end, so the model never writes links. An operator can instead write a post word for word (`note --verbatim`); it is marked as operator-written and goes through the same checks and approval.
 3. **Review**: drafts sit in `posts/drafts/` as JSON and can be edited by hand. Automatic checks block hype words, hashtags, mentions, emoji, URLs in the text, the inhabitant's private name, and anything over 280 characters as X counts them. Mind or result language is flagged for the reviewer.
 4. **Approval** (human only): `approve` shows the exact text and asks for confirmation. Editing a draft afterward voids the approval.
-5. **Publishing** (human only): `publish` re-checks everything, refuses if the linked commit isn't pushed, and requires typing `post`. Threads are posted as replies; a failure mid-thread resumes without double-posting.
+5. **Publishing** (human only): `publish` re-checks everything, refuses if the linked commit isn't pushed, and requires typing `post`. Run on a draft that isn't approved yet, it asks for approval first, so approving and posting in one sitting takes one command and still two confirmations. `approve` on its own is for approving ahead of time. Threads are posted as replies; a failure mid-thread resumes without double-posting.
 6. **Archive**: every published post is copied into `posts/published/`, so the record survives independently of X.
 
 ## One-time setup
@@ -47,7 +47,7 @@ uv run genesis-dispatch list                  # all drafts and their status
 uv run genesis-dispatch show <draft-id>       # exact text, character counts, checks
 uv run genesis-dispatch approve <draft-id>
 uv run genesis-dispatch reject <draft-id>
-uv run genesis-dispatch publish <draft-id>
+uv run genesis-dispatch publish <draft-id>     # approves first if needed, then asks you to type 'post'
 uv run genesis-dispatch credentials authorize x
 uv run genesis-dispatch credentials status
 ```

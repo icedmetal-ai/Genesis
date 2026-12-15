@@ -324,3 +324,44 @@ def test_failed_thread_resumes_without_double_posting(repo, monkeypatch):
     pub.publish(partial, cfg, poster)
     assert len(poster.posts) == 2 and poster.posts[0][1] == partial.published[0].tweet_id
     assert load(draft.id, cfg).status == "published"
+
+
+# --- one-command publish -------------------------------------------------------
+
+def _cli_publish(repo, monkeypatch, draft_id, answers):
+    from observatory.dispatch import cli, xclient
+
+    cfg = load_config(repo)
+    poster = FakePoster()
+    asked = []
+    monkeypatch.setattr(pub, "commit_is_pushed", lambda root, sha: True)
+    monkeypatch.setattr(xclient, "XClient", lambda cfg: poster)
+    monkeypatch.setattr(cli, "_confirm", lambda prompt, expected: asked.append(prompt) or answers.pop(0) == expected)
+    code = cli.cmd_publish(SimpleNamespace(draft_id=draft_id), cfg)
+    return code, poster, asked, load(draft_id, cfg)
+
+
+def test_publish_on_a_draft_asks_to_approve_then_to_post(repo, monkeypatch):
+    _, draft = make_draft(repo, ["One."])
+    code, poster, asked, saved = _cli_publish(repo, monkeypatch, draft.id, ["y", "post"])
+    assert code == 0 and len(poster.posts) == 1 and saved.status == "published"
+    assert "Approve" in asked[0] and "post" in asked[1]
+
+
+def test_declining_approval_posts_nothing(repo, monkeypatch):
+    _, draft = make_draft(repo, ["One."])
+    code, poster, asked, saved = _cli_publish(repo, monkeypatch, draft.id, ["n"])
+    assert code == 1 and poster.posts == [] and saved.status == "draft" and len(asked) == 1
+
+
+def test_approved_but_not_posted_stays_approved(repo, monkeypatch):
+    _, draft = make_draft(repo, ["One."])
+    code, poster, _, saved = _cli_publish(repo, monkeypatch, draft.id, ["y", "no"])
+    assert code == 1 and poster.posts == [] and saved.status == "approved"
+
+
+def test_already_approved_draft_asks_only_to_post(repo, monkeypatch):
+    cfg, draft = make_draft(repo, ["One."])
+    pub.approve(draft, cfg)
+    code, poster, asked, _ = _cli_publish(repo, monkeypatch, draft.id, ["post"])
+    assert code == 0 and len(asked) == 1 and len(poster.posts) == 1
