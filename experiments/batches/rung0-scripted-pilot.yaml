@@ -1,0 +1,22 @@
+# Scripted controls only: no model, nothing inhabited. Exercises the batch
+# machinery and gives baselines for the D16 tape-size sweep. The comparisons
+# here are control against control, so they say nothing about any inhabitant;
+# they show what the analysis looks like and how much controls differ.
+name: rung0-scripted-pilot
+exploratory: true
+base:
+  rung: 0
+  params: {k: 16, l_max: 8, r_max: 16, s_max: 64, w: 16, g_max: 64}
+  budgets: {cycles: 500}
+  checkpoint_every: 100
+conditions:
+  random: {arm: scripted-random, actor: {kind: scripted-random}}
+  heuristic: {arm: scripted-heuristic, actor: {kind: scripted-heuristic}}
+  free-write-mutate: {arm: free-write, actor: {kind: scripted-mutate}, params: {g_max: n}}
+sweep:
+  params.n: [64, 256]
+  encoding.op_naming: [named, opaque]
+seeds: [1, 2, 3, 4, 5]
+compare:
+  - {treatment: heuristic, control: random}
+  - {treatment: free-write-mutate, control: random}

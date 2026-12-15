@@ -181,6 +181,57 @@ def cmd_report(args) -> int:
     return 0
 
 
+def cmd_batch(args) -> int:
+    from concurrent.futures import ThreadPoolExecutor
+
+    from . import batch as batches
+    from .compare import compare, table
+
+    if args.action == "compare":
+        print(table(compare(args.runs, args.target)))
+        print(f"\nwrote {batches.batch_dir(args.runs, args.target) / 'comparison.json'}")
+        return 0
+    if args.action == "status":
+        counts: dict[str, int] = {}
+        for m in batches.members(args.runs, args.target):
+            st = (read_status(args.runs / m["run_id"]) or {"state": "registered"})["state"]
+            counts[st] = counts.get(st, 0) + 1
+        print(", ".join(f"{k}: {v}" for k, v in sorted(counts.items())))
+        return 0
+
+    spec = batches.load(args.target)
+    members = batches.register(spec, args.runs)
+    print(f"registered {len(members)} runs for batch {spec.name}", flush=True)
+    if args.action == "register":
+        return 0
+    todo = [m for m in members if read_status(args.runs / m["run_id"]) is None]
+    print(f"{len(members) - len(todo)} already started; running {len(todo)}", flush=True)
+    stop = {"requested": False}
+
+    def on_signal(signum, frame):
+        stop["requested"] = True  # children checkpoint themselves; launch nothing new
+
+    signal.signal(signal.SIGINT, on_signal)
+    flag = ["--no-sandbox"] if args.no_sandbox else []
+
+    def one(m):
+        if stop["requested"]:
+            return m["run_id"], "skipped"
+        manifest_path = args.runs / m["run_id"] / "manifest.yaml"
+        out = subprocess.run([sys.executable, "-m", "experiments.cli", "--runs", str(args.runs), "run",
+                              str(manifest_path), *flag], capture_output=True, text=True,
+                             start_new_session=True)
+        st = read_status(args.runs / m["run_id"]) or {"state": "failed to start"}
+        return m["run_id"], st["state"] if out.returncode in (0, 1) else f"error: {out.stderr.strip()[-200:]}"
+
+    failures = 0
+    with ThreadPoolExecutor(max_workers=args.jobs) as pool:
+        for run_id, state in pool.map(one, todo):
+            print(f"  {run_id:40} {state}", flush=True)
+            failures += state not in ("completed", "skipped")
+    return 1 if failures else 0
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="genesis", description=__doc__)
     p.add_argument("--runs", type=Path, default=DEFAULT_RUNS, help="runs directory (default: runs/)")
@@ -220,6 +271,13 @@ def main(argv: list[str] | None = None) -> int:
                    ).set_defaults(fn=cmd_check_isolation)
 
     sub.add_parser("list", help="registered runs and their state").set_defaults(fn=cmd_list)
+
+    bp = sub.add_parser("batch", help="register, run, check and compare a batch of matched runs")
+    bp.add_argument("action", choices=["register", "run", "status", "compare"])
+    bp.add_argument("target", help="a batch spec file (register, run) or a batch name (status, compare)")
+    bp.add_argument("--jobs", type=int, default=1, help="runs at once (default 1)")
+    bp.add_argument("--no-sandbox", action="store_true", help="run without isolation (recorded)")
+    bp.set_defaults(fn=cmd_batch)
 
     args = p.parse_args(argv)
     return args.fn(args)

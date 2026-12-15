@@ -87,6 +87,8 @@ In the free-write arm there are no laws, so X5 and X9 to X11 don't apply, and th
 
 X3 and X4 use forks of a run (checkpoint, branch, perturb). Forking is a form of cloning, which the charter treats as an open ethical question; we use it only for short runs before M6 and record every fork.
 
+X8 and the arm comparisons run over a batch: every arm, tape size, encoding and seed in one spec, all registered before any of them runs (`experiments/batch.py`, `experiments/batches/`). Within each tape size and encoding, a treatment arm is compared with its control on each measure as in §6, with Holm correction across the measures of that comparison. X8 then asks whether each difference points the same way under every encoding (`experiments/compare.py`).
+
 Text the model produces outside valid operations (if any arm allows it) is preserved but is never scored as evidence of understanding.
 
 ## 6. Draft hypotheses

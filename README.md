@@ -4,7 +4,7 @@ What happens when an AI is given a persistent, minimally structured informationa
 
 Genesis is an attempt to set up those conditions carefully, watch, and report what actually happens, including if the answer is "nothing".
 
-**Status:** M2 in progress. The rung 0 engine, event log, replay, run isolation, scripted control runs, measures and replay viewer are built, and the M2 gate's tests (replay, invalid operations, isolation, with scripted actors) pass, pending owner review. No model backend exists yet and no inhabitant has been run. Nothing here is a result.
+**Status:** M2 in progress. The rung 0 engine, event log, replay, run isolation, scripted control runs, batches, measures and replay viewer are built, and the M2 gate's tests (replay, invalid operations, isolation, with scripted actors) pass, pending owner review. No model backend exists yet and no inhabitant has been run. Nothing here is a result.
 
 ## The idea in brief
 
@@ -36,6 +36,7 @@ Genesis is an attempt to set up those conditions carefully, watch, and report wh
 | Controller | [`experiments/`](experiments/) | Manifests, run registry, hash-chained event log, budgets, controls, tripwires, replay, measures |
 | Checkpoints | [`preservation/`](preservation/) | Atomic checkpoints; pause and resume exactly |
 | Isolation | [`experiments/sandbox.py`](experiments/sandbox.py) | Each run in a macOS sandbox: no network, writes only to its own directory, checked before the first cycle |
+| Batches | [`experiments/batch.py`](experiments/batch.py), [`compare.py`](experiments/compare.py) | Arms × tape sizes × encodings × seeds from one spec, registered up front; treatment against control with confidence intervals, permutation tests and X8 |
 
 Try a scripted control run (no model, nothing inhabited):
 
@@ -45,6 +46,8 @@ uv run genesis run experiments/manifests/smoke-scripted-heuristic.yaml
 uv run genesis verify r0-scripted-heuristic-ab9c543b64   # hash chain plus a full replay
 uv run genesis report r0-scripted-heuristic-ab9c543b64   # writes runs/<run>/report.html
 uv run genesis check-isolation                           # prove the sandbox blocks network and outside writes
+uv run genesis batch run experiments/batches/rung0-scripted-pilot.yaml --jobs 4
+uv run genesis batch compare rung0-scripted-pilot
 uv run pytest
 ```
 
