@@ -1,0 +1,9 @@
+# A scripted control run: no model, nothing inhabited.
+arm: scripted-heuristic
+params: {n: 64, k: 16, l_max: 8, r_max: 16, s_max: 64, w: 16, g_max: 64}
+substrate_seed: 1
+encoding: {rendering_seed: 1, op_naming: named}
+actor: {kind: scripted-heuristic, seed: 1}
+budgets: {cycles: 500}
+checkpoint_every: 100
+notes: smoke test of the M2 machinery

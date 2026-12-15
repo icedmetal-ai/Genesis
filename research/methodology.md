@@ -50,7 +50,7 @@ Because the encodings are information-equivalent, any difference in behavior bet
 | Amnesic | as Full, but the tape and laws revert at the end of each cycle | as Full | Does persistence matter, holding everything else equal? |
 | Noise (rung 1) | as Full | i.i.d. noise | Is there anything to find without latent structure? Kept short (charter §7) |
 | Scripted-random | n/a | as Full | Non-model agent matching the Full arm's operation-type frequencies |
-| Scripted-heuristic | n/a | as Full | Simple non-model agent (e.g. repeat the last rewrite, copy a visible pattern) as a "dumb but structured" baseline |
+| Scripted-heuristic | n/a | as Full | Simple non-model agent as a "dumb but structured" baseline: repeats its last rewrite, copies a visible stretch over another, or stamps one fixed motif (on a blank tape, copying alone would never change anything) |
 
 **Rung 2 adds:** a Read-only arm (observe but never change: anything beyond what the context window alone produces?).
 
