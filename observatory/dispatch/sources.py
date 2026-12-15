@@ -113,10 +113,27 @@ def scan_events(root: Path, seen: set[str]) -> list[Event]:
     return events
 
 
-def note_event(root: Path, note_id: str, text: str) -> Event:
-    """An operator-written note. It has no source document of its own, so it links to the
-    README (the project's front page) as of the current HEAD commit."""
+class SourceError(ValueError):
+    pass
+
+
+def note_event(root: Path, note_id: str, text: str, path: str | None = None) -> Event:
+    """An operator-written note, linked at the current HEAD commit.
+
+    With `path`, the link points at that committed file or directory (a build
+    post links to the code it describes). Without it, a note has no source
+    document of its own, so it links to the README, the project's front page.
+    """
+    sha = _git(root, "rev-parse", "HEAD")
+    source_path = "README.md"
+    if path:
+        rel = path.strip("/")
+        try:
+            kind = _git(root, "cat-file", "-t", f"{sha}:{rel}")
+        except subprocess.CalledProcessError:
+            raise SourceError(f"{rel!r} is not committed at HEAD; commit it before drafting.") from None
+        source_path = f"{rel}/" if kind == "tree" else rel
     return Event(
         id=f"note:{note_id}", kind="note", title="Operator note", body=text,
-        covers=[f"note:{note_id}"], source_path="README.md", source_sha=_git(root, "rev-parse", "HEAD"),
+        covers=[f"note:{note_id}"], source_path=source_path, source_sha=sha,
     )

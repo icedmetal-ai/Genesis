@@ -9,8 +9,8 @@ from observatory.dispatch import publish as pub
 from observatory.dispatch.config import load_config
 from observatory.dispatch.drafter import DraftError, build_request, draft_event
 from observatory.dispatch.lint import lint_bodies, lint_rendered, weighted_length
-from observatory.dispatch.queue import load, render, save, seen_items
-from observatory.dispatch.sources import note_event, parse_bias_rows, parse_decisions, scan_events
+from observatory.dispatch.queue import link_for, load, operator_draft, render, save, seen_items
+from observatory.dispatch.sources import SourceError, note_event, parse_bias_rows, parse_decisions, scan_events
 
 DECISIONS = """# Decision Log
 
@@ -234,6 +234,37 @@ def test_event_without_document_links_to_tree_not_diff(repo):
     client = fake_client({"skip": False, "skip_reason": "", "label": "build", "posts": ["M1 done."]})
     link = render(draft_event(event, cfg, client=client), cfg)[-1].split("\n\n")[-1]
     assert "/tree/" in link and "/commit/" not in link
+
+
+def test_note_with_path_links_to_that_code(repo):
+    cfg = load_config(repo)
+    (repo / "substrate").mkdir()
+    (repo / "substrate/engine.py").write_text("x = 1\n")
+    git(repo, "add", "-A")
+    git(repo, "commit", "-q", "-m", "engine")
+    head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=repo, capture_output=True, text=True).stdout.strip()
+    d = note_event(repo, "n2", "Built the engine.", path="substrate/")
+    f = note_event(repo, "n3", "Built the engine.", path="substrate/engine.py")
+    draft_d = operator_draft(d, cfg, "build", "x")
+    draft_f = operator_draft(f, cfg, "build", "x")
+    assert link_for(draft_d, cfg) == f"https://github.com/example/genesis/tree/{head}/substrate"
+    assert link_for(draft_f, cfg) == f"https://github.com/example/genesis/blob/{head}/substrate/engine.py"
+
+
+def test_note_path_must_be_committed(repo):
+    (repo / "uncommitted").mkdir()
+    (repo / "uncommitted/a.py").write_text("")
+    with pytest.raises(SourceError):
+        note_event(repo, "n4", "x", path="uncommitted/")
+
+
+def test_verbatim_note_is_exact_and_operator_marked(repo):
+    cfg = load_config(repo)
+    draft = operator_draft(note_event(repo, "n5", "hello, world"), cfg, "build", "hello, world")
+    assert draft.model == "operator" and draft.status == "draft"
+    texts = render(draft, cfg)
+    assert texts[0].startswith("[build] hello, world\n\nhttps://github.com/example/genesis/blob/")
+    assert pub.check(draft, cfg).ok
 
 
 def test_publish_requires_approval(repo, monkeypatch):

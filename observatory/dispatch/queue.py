@@ -57,6 +57,8 @@ def now_iso() -> str:
 def link_for(draft: Draft, cfg: Config) -> str | None:
     if not cfg.repo_url or not draft.source_sha:
         return None
+    if draft.source_path and draft.source_path.endswith("/"):
+        return f"{cfg.repo_url}/tree/{draft.source_sha}/{draft.source_path.rstrip('/')}"
     if draft.source_path:
         return f"{cfg.repo_url}/blob/{draft.source_sha}/{draft.source_path}"
     return f"{cfg.repo_url}/tree/{draft.source_sha}"  # the repo as of that commit, not a diff
@@ -72,6 +74,16 @@ def render(draft: Draft, cfg: Config) -> list[str]:
     if link:
         texts[-1] = f"{texts[-1]}\n\n{link}"
     return texts
+
+
+def operator_draft(event, cfg: Config, label: Label, text: str) -> Draft:
+    """A post written word for word by the operator, with no drafting model.
+    It goes through the same label, link, checks and approval as any draft."""
+    return Draft(
+        id=new_draft_id(cfg, event.id), event_id=event.id, kind=event.kind, covers=event.covers,
+        label=label, posts=[text.strip()], source_path=event.source_path,
+        source_sha=event.source_sha, created_at=now_iso(), model="operator",
+    )
 
 
 def content_hash(texts: list[str]) -> str:

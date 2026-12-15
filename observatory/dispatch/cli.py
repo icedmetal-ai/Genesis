@@ -13,11 +13,11 @@ from datetime import datetime, timezone
 
 from . import credentials, xoauth
 from .config import load_config
-from .drafter import DraftError, draft_event
+from .drafter import LABELS, DraftError, draft_event
 from .lint import weighted_length
 from .publish import PublishError, approve, check, preflight, publish, reject
-from .queue import all_drafts, load, render, save, seen_items
-from .sources import note_event, scan_events
+from .queue import all_drafts, load, operator_draft, render, save, seen_items
+from .sources import SourceError, note_event, scan_events
 
 
 def _confirm(prompt: str, expected: str) -> bool:
@@ -84,7 +84,16 @@ def cmd_draft(args, cfg) -> int:
 
 def cmd_note(args, cfg) -> int:
     note_id = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S")
-    event = note_event(cfg.root, note_id, args.text)
+    try:
+        event = note_event(cfg.root, note_id, args.text, path=args.path)
+    except SourceError as e:
+        print(e, file=sys.stderr)
+        return 2
+    if args.verbatim:
+        draft = operator_draft(event, cfg, args.label, args.text)
+        save(draft, cfg)
+        print(f"{draft.status:8} {draft.id}")
+        return 0
     try:
         draft = draft_event(event, cfg)
     except DraftError as e:
@@ -216,6 +225,11 @@ def main(argv: list[str] | None = None) -> int:
 
     n = sub.add_parser("note", help="draft a post from an operator note")
     n.add_argument("text")
+    n.add_argument("--path", help="link to this committed file or directory instead of the README")
+    n.add_argument("--verbatim", action="store_true",
+                   help="post the text exactly as written, with no drafting model")
+    n.add_argument("--label", default="build", choices=LABELS,
+                   help="label for a --verbatim post (default: build)")
     n.set_defaults(fn=cmd_note)
 
     ls = sub.add_parser("list", help="list drafts")
