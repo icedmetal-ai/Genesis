@@ -155,9 +155,25 @@ The inhabitant's model is chosen by a profile file named in the run manifest, no
 
 ---
 
+## D16 — Tape size is chosen by sweep
+**Date:** 2026-12-14 · **Status:** accepted · **Refines:** D3, D11
+
+At rung 0 the tape size `N₀` is a variable, not a constant. The exploratory batch sweeps it (candidates 64, 256 and 1,024, plus 4,096 if M1 shows a model can carry it), with the working-context size `W` held fixed, and the confirmatory size is chosen from what the sweep shows. Whether the inhabitant runs out of room is measured (methodology X12), and a null in a run under high space pressure is reported as limited by space, not as a plain null.
+
+**Why:**
+- The proposed 256 cells were a guess. At 16 symbols that is 1,024 bits, about 128 bytes, and under D3 it is the inhabitant's only long-term memory. A null could measure the tape, not the conditions, which is the same argument D7 makes about model size.
+- Tape size is limited by the working context, not the engine: every cycle shows the last `W` tapes, so the cost is roughly `N₀ × W` tokens. M1 sets the largest size worth testing.
+- The question raised was whether a small tape could severely limit an inhabitant that tries to build something sustained. The design should neither assume such an inhabitant nor rule it out; the sweep and the room measure do neither.
+
+**Rules out:** fixing `N₀` before data exists; quietly shrinking `W` to make a larger tape fit.
+
+**Does not change:** rung 0 stays fully visible with no addresses. A world larger than the inhabitant can see is still rung 2, because addresses bring numbers and their bias (B4).
+
+---
+
 ## Open decisions
 
-- **Rung 0 parameters:** tape size, alphabet size, law limits, working-context size (design §16).
+- **Rung 0 parameters:** alphabet size, law limits, working-context size, and the candidate tape sizes for the D16 sweep (design §16).
 - **Hidden regularities:** proposed to generate them with the same rewriting mechanism the inhabitant can use. See design spec §5.
 - **Bootstrap protocol:** base-model log continuation versus minimal operating text for instruction-tuned models.
 - **Encodings:** exact glyph sets and operation-code variants (design spec §7).

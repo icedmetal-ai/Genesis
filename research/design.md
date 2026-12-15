@@ -51,11 +51,12 @@ A rung is entered only after the rung below has run its exploratory and confirma
 
 ### 4.1 Tape
 
-- `N₀` cells (proposed `N₀ = 256`), small enough to show in full every cycle. No partial view, no addresses, no numbers.
+- `N₀` cells, small enough to show in full every cycle. No partial view, no addresses, no numbers.
+- **`N₀` is a variable, not a constant** ([D16](decisions.md)). The rung 0 exploratory batch sweeps it (candidates 64, 256 and 1,024, plus 4,096 if M1 shows a model can carry it), and the confirmatory size is chosen from what that batch shows. 256 was a guess, not a measured choice.
 - Each cell holds one of `K` symbols (proposed `K = 16`). Internally integers `0..K-1`, with no meaning.
 - **Starts uniform:** every cell holds the same symbol, chosen per substrate seed. Nothing is there until the inhabitant makes it. That symbol becomes a de facto background (B24).
 - **Linear,** shown as one line from start to end. Edges exist (B19).
-- At rung 0, the tape is the inhabitant's entire world and entire long-term memory ([D3](decisions.md)): a few hundred symbols, all visible at once (B25).
+- At rung 0, the tape is the inhabitant's entire world and entire long-term memory ([D3](decisions.md)), all visible at once. That is not much: at `N₀ = 256` and `K = 16` it holds 1,024 bits, about 128 bytes, less than a single post on X. Anything the inhabitant builds, and any notes it keeps about what it is building, share that room. Too little room is one of the easiest ways to make a null true by construction, so whether the inhabitant runs out of room is measured (methodology X12, B25).
 
 ### 4.2 One primitive, two durations
 
@@ -88,7 +89,7 @@ Laws fire whether or not the inhabitant attends to them.
 
 Every cycle the inhabitant sees its **working context**: the last `W` cycles, each recorded as the operation, its result, and the whole tape after that cycle's tick. The newest record ends with the current tape.
 
-- **Seeing change.** Because recent tapes are in the context, the inhabitant can compare them and perceive dynamics. Showing only the current tape would make laws' effects imperceptible. At `N₀ = 256` and `W ≈ 16` this is roughly 4k tokens per call; the cost is measured at M1.
+- **Seeing change.** Because recent tapes are in the context, the inhabitant can compare them and perceive dynamics. Showing only the current tape would make laws' effects imperceptible. The cost grows as roughly `N₀ × W` tokens per call (assuming one token per glyph): at `W ≈ 16`, about 1k tokens at 64 cells, 4k at 256, 16k at 1,024 and 65k at 4,096. `W` is held fixed across the tape-size sweep so only one thing changes; a size whose context doesn't fit a model is dropped for that model, never run with a quietly smaller `W` (§13.1). Costs are measured at M1.
 - **Laws are hidden by default** ([D12](decisions.md)). The law list is never shown. A law is known only through its effects, and through the inhabitant's own `ALWAYS` line while that line is still within the last `W` cycles. After that, from its side, the tape simply behaves that way: its own past decisions become its physics. Keeping track of its laws means inferring them, or inventing a way to write them on the tape (methodology X10, X11).
 - **Visible-laws arm.** The current laws are rendered after the tape, separated by a glyph, with no English label. This is the comparison condition: perfect knowledge of its own physics (B26).
 
@@ -120,7 +121,7 @@ Same as rung 0, but the tape starts with content made by the **same rewriting me
 
 ## 6. Rung 2: a world bigger than it can see (sketch)
 
-- Tape grows to `N₂` cells (e.g. 4096), more than fits in context.
+- Tape grows to `N₂` cells, more than fits in context and larger than the largest fully visible rung 0 tape ([D16](decisions.md)).
 - Adds a partial view: `OBSERVE` a window of the tape. This brings back addressing (B4) and a sense of location.
 - Circular versus linear tape is decided here (B19).
 - `ONCE` keeps matching across the whole tape, including unseen parts; whether a positional write is also needed is open.
@@ -228,7 +229,7 @@ The model is a text generator; it can do nothing except produce text. Its only p
 
 ## 13. Stack and layout (candidates)
 
-- Python 3.12 via `uv`. Pure-Python engine (a 256-cell tape is tiny).
+- Python 3.12 via `uv`. Pure-Python engine (even a 4,096-cell tape is tiny for the engine; the cost of a large tape is in the model's context).
 - `pytest` plus `hypothesis` for property tests of the engine and parser.
 - MLX / MLX-LM for inference, verified at M1.
 - SQLite for logs and run registry; YAML manifests.
@@ -312,8 +313,9 @@ The outward-facing part, **dispatch** (drafting, approving and posting to X), is
 
 ## 16. Open design questions
 
-- Rung 0 values: `N₀`, `K`, `L_max`, `R_max`, `S_max`, `W`, `G_max`.
-- `W` versus token cost: how many recent tapes the context can carry at acceptable speed.
+- Rung 0 values: `K`, `L_max`, `R_max`, `S_max`, `W`, `G_max`. `N₀` is chosen by sweep ([D16](decisions.md)); the candidate sizes are provisional until M1.
+- `N₀ × W` versus token cost: the largest tape and window a model can carry at acceptable speed. This sets the top of the tape-size sweep.
+- Whether the largest fully visible tape is still too small for sustained construction. If X12 says so, that argues for reaching rung 2 sooner.
 - Laws stored on the tape itself, so that laws can rewrite laws (self-describing physics). Needs a reserved syntax meaning "this is a law", which is a large imposed concept; candidate for a later rung only.
 - Whether one operation per cycle is too slow for anything to emerge within feasible budgets (depends on M1 throughput).
 - Glyph selection procedure for each candidate tokenizer.

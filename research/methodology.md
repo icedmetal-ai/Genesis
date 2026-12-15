@@ -10,7 +10,7 @@ A **run** is one inhabitant operating on one substrate for a bounded number of c
 
 - model profile (design §13.1): backend and runtime version, model family, size, revision or weights hash, quantization, tokenizer, chat template, context size, and base or instruction-tuned
 - inference settings (sampler, temperature, max tokens, seed where supported)
-- substrate seed and generator settings (structured or noise-only)
+- substrate seed and generator settings (structured or noise-only), tape size and alphabet size
 - encoding (§3) and rendering seed (glyph mapping)
 - bootstrap protocol and exact bootstrap text
 - arm (which capabilities are enabled, §4)
@@ -60,6 +60,8 @@ Crossed with: encoding, bootstrap (base log continuation / instruction-tuned min
 
 Compared arms always share budgets, substrate seeds and rendering seeds.
 
+**Tape size is swept at rung 0** ([D16](decisions.md)). The exploratory batch runs the Full and scripted-random arms at each candidate tape size (design §4.1), with `W` held fixed. The other arms run at a single size. The confirmatory size is chosen from the sweep before the freeze (§2), and the reason is recorded.
+
 ## 5. Measures
 
 All measures are computed automatically from the event log. None of them requires a human to understand what the inhabitant built. None is ever shown to the inhabitant or used as a reward.
@@ -77,6 +79,7 @@ All measures are computed automatically from the event log. None of them require
 | X9 | **Self versus law** | Whether the inhabitant treats its one-time rewrites and its laws differently, e.g. repairs one but not the other, or revises laws differently from structure | 0 |
 | X10 | **Law notation** | Whether the tape comes to contain structure that tracks the hidden law set: e.g. regions whose content changes when laws are added or removed and is predictive of the active laws, versus scripted and visible-laws arms | 0 |
 | X11 | **Rediscovery** | After its own `ALWAYS` line has left the working context, whether behavior still accounts for that law: `NEVER` with the correct pattern, fewer one-time rewrites that the law immediately undoes, building on the law's output | 0 |
+| X12 | **Room** | Whether the inhabitant runs out of space, from three signals over cycles: fill (fraction of cells that differ from the starting symbol), self-overwrite (fraction of rewrites that destroy inhabitant- or law-made structure that had persisted longer than `W` cycles), and edge contact (fraction of rewrites touching the first or last cell). Compared with scripted-random at the same tape size | 0 |
 
 X3 and X4 use forks of a run (checkpoint, branch, perturb). Forking is a form of cloning, which the charter treats as an open ethical question; we use it only for short runs before M6 and record every fork.
 
@@ -92,7 +95,7 @@ To be refined after each rung's exploratory batch and frozen before its confirma
 - **H4 Dynamics.** Law-produced structure is later built on (X5) more often than chance, and the Full arm differs from No-laws.
 - **H5 Use (rung 2+).** Read-back (X2) exceeds scripted-random.
 - **H6 Invariance.** Supported hypotheses hold in the same direction under every encoding (X8).
-- **H0.** None of the above exceeds controls. Reported with equal prominence if true.
+- **H0.** None of the above exceeds controls. Reported with equal prominence if true. A null in a run where room (X12) is high is reported as **limited by space**, not as a plain null: it says more about the tape than about the inhabitant.
 
 **Analysis:** effect sizes with bootstrap confidence intervals; permutation tests for comparisons; Holm correction across hypotheses. Seed counts for the confirmatory batch are set from the exploratory batch's variance. The exploratory batch starts with five seeds per cell.
 
