@@ -114,8 +114,9 @@ def scan_events(root: Path, seen: set[str]) -> list[Event]:
 
 
 def note_event(root: Path, note_id: str, text: str) -> Event:
-    """An operator-written note, linked to the current HEAD commit."""
+    """An operator-written note. It has no source document of its own, so it links to the
+    README (the project's front page) as of the current HEAD commit."""
     return Event(
         id=f"note:{note_id}", kind="note", title="Operator note", body=text,
-        covers=[f"note:{note_id}"], source_sha=_git(root, "rev-parse", "HEAD"),
+        covers=[f"note:{note_id}"], source_path="README.md", source_sha=_git(root, "rev-parse", "HEAD"),
     )

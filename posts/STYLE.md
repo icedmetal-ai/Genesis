@@ -4,8 +4,10 @@ How Project Genesis talks about itself in public. This file is published with th
 
 ## Voice
 
-- Plain engineer's log. First person plural ("we"). Short, concrete sentences.
-- Say what was done or decided and why, in that order.
+- First person plural ("we"). Plain and concrete, as if explaining it to a sharp friend outside the field.
+- Lead with the most concrete thing in the source: what was built, decided or seen, with its real nouns and numbers. Abstractions come after, if at all.
+- Then why it matters or what it costs. One honest caveat where it's needed; don't stack disclaimers in every post. The rules under "What we never claim" still apply in full.
+- No form-like lines ("Status:", "Update:"), and don't recite the README's tagline or principles.
 - No hype: never "breakthrough", "groundbreaking", "revolutionary", "mind-blowing", "AGI".
 - No hashtags, no emoji, no @-mentions, no calls to action ("follow for more").
 - Don't write URLs. The dispatch system appends the one link each post or thread gets.
@@ -46,3 +48,11 @@ Every post carries exactly one label, added by the system in front of the text:
 - Anything about the owner's other work, businesses or personal life.
 - Credentials, machine identifiers, private file paths.
 - Speculation about what results will be.
+
+## Example
+
+The introduction thread, as approved (label and link are added by the system):
+
+> We're giving an AI a blank strip of 256 meaningless symbols and one ability: rewrite a pattern once, or keep rewriting it every cycle. No goal, no persona, no designed world. Then we watch what, if anything, it builds.
+>
+> Nothing has run yet. Before anything does, the whole design is public, along with every bias we can find in it and a promise: if it builds nothing, that gets posted as loudly as anything else.

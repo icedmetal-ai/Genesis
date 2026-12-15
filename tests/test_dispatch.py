@@ -10,7 +10,7 @@ from observatory.dispatch.config import load_config
 from observatory.dispatch.drafter import DraftError, build_request, draft_event
 from observatory.dispatch.lint import lint_bodies, lint_rendered, weighted_length
 from observatory.dispatch.queue import load, render, save, seen_items
-from observatory.dispatch.sources import parse_bias_rows, parse_decisions, scan_events
+from observatory.dispatch.sources import note_event, parse_bias_rows, parse_decisions, scan_events
 
 DECISIONS = """# Decision Log
 
@@ -217,6 +217,23 @@ def test_render_adds_label_and_link(repo):
     assert texts[0] == "[decision] First."
     assert texts[1].startswith("Second.\n\nhttps://github.com/example/genesis/blob/")
     assert texts[1].endswith("/research/decisions.md")
+
+
+def test_note_links_to_readme_at_head(repo):
+    cfg = load_config(repo)
+    client = fake_client({"skip": False, "skip_reason": "", "label": "method", "posts": ["Hello."]})
+    draft = draft_event(note_event(repo, "n1", "Introduce the project."), cfg, client=client)
+    head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=repo, capture_output=True, text=True).stdout.strip()
+    assert render(draft, cfg)[-1].endswith(f"https://github.com/example/genesis/blob/{head}/README.md")
+
+
+def test_event_without_document_links_to_tree_not_diff(repo):
+    cfg = load_config(repo)
+    git(repo, "tag", "-a", "m1-inference", "-m", "M1 complete")
+    event = next(e for e in scan_events(repo, set()) if e.kind == "milestone")
+    client = fake_client({"skip": False, "skip_reason": "", "label": "build", "posts": ["M1 done."]})
+    link = render(draft_event(event, cfg, client=client), cfg)[-1].split("\n\n")[-1]
+    assert "/tree/" in link and "/commit/" not in link
 
 
 def test_publish_requires_approval(repo, monkeypatch):

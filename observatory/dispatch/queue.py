@@ -59,7 +59,7 @@ def link_for(draft: Draft, cfg: Config) -> str | None:
         return None
     if draft.source_path:
         return f"{cfg.repo_url}/blob/{draft.source_sha}/{draft.source_path}"
-    return f"{cfg.repo_url}/commit/{draft.source_sha}"
+    return f"{cfg.repo_url}/tree/{draft.source_sha}"  # the repo as of that commit, not a diff
 
 
 def render(draft: Draft, cfg: Config) -> list[str]:
