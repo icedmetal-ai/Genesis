@@ -136,7 +136,7 @@ Encodings are information-equivalent surface variants ([D5](decisions.md)). What
 
 **All rungs:**
 - **Glyphs.** Symbols are shown as glyphs from a vetted set: short strings that tokenize to exactly one token in the target tokenizer and aren't dictionary words in common languages. The symbol-to-glyph mapping is randomized per rendering seed (B2). The selection script and chosen set are published.
-- **Operation names.** Named (`ONCE`, `ALWAYS`, `NEVER`, `WAIT`) or opaque glyph codes learned from example lines in the bootstrap log (B5).
+- **Operation names.** Named (`ONCE`, `ALWAYS`, `NEVER`, `WAIT`) or opaque glyph codes learned from example lines in the bootstrap log (B5). Result codes (`OK`, `NOMATCH`, `FULL`, `INVALID`) follow the same choice: words when operations are named, glyph codes when they are opaque. `FULL` answers an `ALWAYS` that would exceed `R_max`.
 
 **From rung 2:**
 - **E1:** numeric addresses.
@@ -154,8 +154,9 @@ events(seq INTEGER PRIMARY KEY, cycle INTEGER, kind TEXT,
        payload TEXT /* JSON */, prev_hash TEXT, hash TEXT)
 ```
 
-- `kind` ∈ manifest, bootstrap, prompt, generation, parse, operation, result, tick, snapshot, operator, tripwire, budget, error.
-- `hash = sha256(prev_hash || seq || cycle || kind || payload)`. A published log can be checked end to end for tampering or gaps.
+- `kind` ∈ manifest, bootstrap, prompt, generation, parse, operation, result, tick, snapshot, operator, tripwire, budget, error, checkpoint, end.
+- `hash = sha256(prev_hash || seq || cycle || kind || payload)`, the fields joined with a unit separator (`0x1F`) and the payload as canonical JSON. A published log can be checked end to end for tampering or gaps. Triggers refuse updates and deletes.
+- Prompts are logged as a hash and length, not in full: they can be rebuilt exactly from the bootstrap, the encoding and the logged tapes.
 - Tape hash every cycle; full snapshot every `K_snap` cycles (at rung 0 the tape is small enough to snapshot every cycle).
 - Exported to JSONL for publication.
 

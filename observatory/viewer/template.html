@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__RUN_ID__ · Genesis replay</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --page: #f9f9f9; --surface-1: #ffffff;
+  --text-primary: #191919; --text-secondary: #666666;
+  --grid: #e7e7e7; --axis: #c2c2c2; --ring: rgba(11,11,11,0.10);
+  --series-1: #257de0; --series-2: #f47230;
+  --critical: #dc3c3d; --warning: #fbb315;
+  --background-symbol: #e7e7e7;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600;
+  --s5: #ee7fac; --s6: #008a17; --s7: #6a4ce2; --s8: #ec4647;
+  --shade: #0b0b0b;
+}
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) .viz-root {
+    color-scheme: dark;
+    --page: #0b0b0b; --surface-1: #191919;
+    --text-primary: #efefef; --text-secondary: #9c9c9c;
+    --grid: #303030; --axis: #474747; --ring: rgba(255,255,255,0.10);
+    --series-1: #338ced; --series-2: #e76624;
+    --background-symbol: #2a2a2a;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05;
+    --s5: #e24d8b; --s6: #0aac23; --s7: #9887ef; --s8: #eb6263;
+    --shade: #000000;
+  }
+}
+:root[data-theme="dark"] .viz-root {
+  color-scheme: dark;
+  --page: #0b0b0b; --surface-1: #191919;
+  --text-primary: #efefef; --text-secondary: #9c9c9c;
+  --grid: #303030; --axis: #474747; --ring: rgba(255,255,255,0.10);
+  --series-1: #338ced; --series-2: #e76624;
+  --background-symbol: #2a2a2a;
+  --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05;
+  --s5: #e24d8b; --s6: #0aac23; --s7: #9887ef; --s8: #eb6263;
+  --shade: #000000;
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+.viz-root {
+  background: var(--page); color: var(--text-primary); min-height: 100vh;
+  font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; padding: 24px;
+}
+.wrap { max-width: 1180px; margin: 0 auto; display: grid; gap: 16px; }
+.card { background: var(--surface-1); border-radius: 10px; box-shadow: 0 0 0 1px var(--ring); padding: 16px 18px; }
+h1 { font-size: 20px; margin: 0 0 4px; font-weight: 600; }
+h2 { font-size: 15px; margin: 0 0 10px; font-weight: 600; }
+.muted { color: var(--text-secondary); }
+.meta { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; color: var(--text-secondary); }
+.meta b { color: var(--text-primary); font-weight: 600; }
+.badge { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; padding: 2px 8px; border-radius: 99px; box-shadow: 0 0 0 1px var(--ring); }
+.controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+button, select { font: inherit; color: var(--text-primary); background: var(--surface-1); border: 0; box-shadow: 0 0 0 1px var(--axis); border-radius: 6px; padding: 4px 10px; cursor: pointer; }
+input[type=range] { flex: 1; min-width: 240px; accent-color: var(--series-1); }
+.tick-num { font-variant-numeric: tabular-nums; min-width: 9ch; display: inline-block; }
+.timeline { position: relative; height: 14px; margin-top: 6px; }
+.timeline .m { position: absolute; top: 2px; width: 10px; height: 10px; margin-left: -5px; border-radius: 2px; cursor: pointer; box-shadow: 0 0 0 2px var(--surface-1); }
+.grid2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
+@media (max-width: 860px) { .grid2 { grid-template-columns: 1fr; } }
+#spacetime-wrap { position: relative; overflow: auto; max-height: 560px; }
+canvas { display: block; image-rendering: pixelated; }
+.tape { display: flex; flex-wrap: wrap; gap: 2px; }
+.cell { min-width: 26px; height: 22px; border-radius: 4px; display: flex; align-items: center; justify-content: center; font: 11px/1 ui-monospace, SFMono-Regular, Menlo, monospace; }
+.op { font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre-wrap; word-break: break-word; }
+.laws { margin: 0; padding-left: 18px; font: 12px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace; }
+.charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
+.chart svg { width: 100%; height: 170px; display: block; overflow: visible; }
+.chart .legend { display: flex; gap: 14px; font-size: 12px; color: var(--text-secondary); margin-bottom: 4px; }
+.chart .sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); color: var(--text-primary); box-shadow: 0 0 0 1px var(--ring), 0 4px 14px rgba(0,0,0,.12); border-radius: 6px; padding: 6px 8px; font-size: 12px; display: none; z-index: 10; white-space: nowrap; }
+table { border-collapse: collapse; font-size: 12px; width: 100%; }
+th, td { text-align: right; padding: 3px 8px; border-bottom: 1px solid var(--grid); font-variant-numeric: tabular-nums; }
+th:first-child, td:first-child { text-align: left; }
+details summary { cursor: pointer; color: var(--text-secondary); }
+.note { font-size: 12px; color: var(--text-secondary); margin-top: 6px; }
+</style>
+</head>
+<body>
+<div class="viz-root">
+<div class="wrap">
+
+  <div class="card">
+    <h1 id="title"></h1>
+    <div class="meta" id="meta"></div>
+    <div class="meta" id="checks" style="margin-top:8px"></div>
+  </div>
+
+  <div class="card">
+    <div class="controls">
+      <button id="play" aria-label="Play">Play</button>
+      <button id="step-back" aria-label="Previous cycle">&lsaquo;</button>
+      <button id="step-fwd" aria-label="Next cycle">&rsaquo;</button>
+      <input type="range" id="scrub" min="0" value="0" aria-label="Cycle">
+      <span>cycle <span class="tick-num" id="cycle-num">0</span></span>
+      <label class="muted">speed
+        <select id="speed">
+          <option value="1">1 cycle/s</option><option value="4" selected>4 cycles/s</option>
+          <option value="16">16 cycles/s</option><option value="64">64 cycles/s</option><option value="256">256 cycles/s</option>
+        </select>
+      </label>
+    </div>
+    <div class="timeline" id="timeline" aria-label="Events"></div>
+  </div>
+
+  <div class="grid2">
+    <div class="card">
+      <h2>Tape over time</h2>
+      <div class="muted" style="font-size:12px;margin-bottom:8px" id="st-caption"></div>
+      <div id="spacetime-wrap"><canvas id="spacetime"></canvas><canvas id="st-overlay" style="position:absolute;left:0;top:0;pointer-events:none"></canvas></div>
+    </div>
+    <div class="card">
+      <h2>This cycle</h2>
+      <div class="muted" style="font-size:12px">operation and result</div>
+      <div class="op" id="op"></div>
+      <div class="muted" style="font-size:12px;margin-top:10px">tape after the tick</div>
+      <div class="tape" id="tape"></div>
+      <div class="muted" style="font-size:12px;margin-top:12px" id="laws-title"></div>
+      <ol class="laws" id="laws"></ol>
+      <div class="note" id="laws-note"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Automated measures</h2>
+    <div class="charts" id="charts"></div>
+    <div class="note">Per-run numbers only. Nothing here means anything until it is compared with control arms run under the same settings (methodology §5, §6).</div>
+  </div>
+
+  <div class="card">
+    <details>
+      <summary>Table view of the measures</summary>
+      <div id="table" style="max-height:360px;overflow:auto;margin-top:8px"></div>
+    </details>
+    <details style="margin-top:8px">
+      <summary>Summary as JSON</summary>
+      <pre class="op" id="summary" style="font-size:12px"></pre>
+    </details>
+  </div>
+
+</div>
+<div class="tip" id="tip"></div>
+</div>
+
+<script id="data" type="application/json">__DATA__</script>
+<script>
+(() => {
+const D = JSON.parse(document.getElementById("data").textContent);
+const R = D.run, P = R.params, N = P.n, C = R.cycles;
+const root = document.querySelector(".viz-root");
+const css = name => getComputedStyle(root).getPropertyValue(name).trim();
+const $ = id => document.getElementById(id);
+const tip = $("tip");
+const fmt = x => (typeof x === "number" && !Number.isInteger(x)) ? x.toFixed(3) : String(x);
+
+// --- symbol colours --------------------------------------------------------------------------
+// Symbols have no meaning or order, so they get categorical hues, not a ramp. The starting
+// symbol is drawn as the neutral background (B24) so anything built stands out from it.
+// Past eight symbols, hues repeat at a darker shade (composite encoding); hovering shows the glyph.
+function hexToRgb(h) { h = h.replace("#", ""); return [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16)); }
+function mix(a, b, t) { const x = hexToRgb(a), y = hexToRgb(b); return "rgb(" + x.map((v, i) => Math.round(v + (y[i] - v) * t)).join(",") + ")"; }
+let symColor = [];
+function computeColors() {
+  const hues = [1, 2, 3, 4, 5, 6, 7, 8].map(i => css("--s" + i));
+  symColor = [];
+  let slot = 0;
+  for (let s = 0; s < P.k; s++) {
+    if (s === R.start_symbol) { symColor.push(css("--background-symbol")); continue; }
+    const base = hues[slot % 8], round = Math.floor(slot / 8);
+    symColor.push(round === 0 ? base : mix(base, css("--shade"), Math.min(0.2 + 0.2 * round, 0.6)));
+    slot++;
+  }
+}
+function inkOn(rgb) {
+  const m = rgb.match(/\d+/g) || hexToRgb(rgb); const [r, g, b] = m.map(Number);
+  return (0.299 * r + 0.587 * g + 0.114 * b) > 160 ? "#0b0b0b" : "#ffffff";
+}
+const tapeAt = c => { const h = D.tapes[c], out = new Array(N); for (let i = 0; i < N; i++) out[i] = parseInt(h.substr(2 * i, 2), 16); return out; };
+
+// --- header ----------------------------------------------------------------------------------
+$("title").textContent = R.id;
+const meta = [
+  ["arm", R.arm], ["actor", R.actor], [R.exploratory ? "exploratory" : "confirmatory", ""],
+  ["cycles", C], ["tape", N + " cells × " + P.k + " symbols"], ["W", P.w], ["L_max", P.l_max],
+  ["R_max", P.r_max], ["S_max", P.s_max], ["operations", R.op_naming], ["substrate seed", R.substrate_seed],
+  ["rendering seed", R.rendering_seed], ["manifest", R.manifest_hash.slice(0, 12)],
+];
+$("meta").innerHTML = meta.map(([k, v]) => v === "" ? `<span><b>${k}</b></span>` : `<span>${k} <b>${v}</b></span>`).join("");
+const badge = (ok, yes, no) => `<span class="badge">${ok ? "✓" : "✗"} ${ok ? yes : no}</span>`;
+$("checks").innerHTML = badge(R.chain_ok, "log hash chain intact", "log hash chain BROKEN: " + R.chain_msg) +
+  badge(R.replay_ok, "replay reproduces every tape", "replay does NOT match the log");
+
+// --- space-time diagram ----------------------------------------------------------------------
+const maxRows = 1400, stride = Math.max(1, Math.ceil((C + 1) / maxRows)), rows = Math.ceil((C + 1) / stride);
+const cellW = Math.max(1, Math.min(10, Math.floor(540 / N))), rowH = Math.max(1, Math.min(6, Math.floor(520 / rows)));
+$("st-caption").textContent = `Each row is the tape after one cycle, oldest at the top` +
+  (stride > 1 ? `; every ${stride}th cycle shown` : "") + `. Grey is the starting symbol. Click to jump.`;
+const st = $("spacetime"), ov = $("st-overlay");
+function drawSpacetime() {
+  st.width = ov.width = N * cellW; st.height = ov.height = rows * rowH;
+  const g = st.getContext("2d");
+  for (let r = 0; r < rows; r++) {
+    const t = tapeAt(Math.min(r * stride, C));
+    for (let i = 0; i < N; i++) { g.fillStyle = symColor[t[i]]; g.fillRect(i * cellW, r * rowH, cellW, rowH); }
+  }
+}
+function drawHead(c) {
+  const g = ov.getContext("2d"); g.clearRect(0, 0, ov.width, ov.height);
+  const y = Math.floor(c / stride) * rowH;
+  g.fillStyle = css("--text-primary"); g.fillRect(0, Math.max(0, y - 1), ov.width, Math.max(2, rowH));
+}
+function stPos(e) {
+  const b = st.getBoundingClientRect();
+  const i = Math.floor((e.clientX - b.left) / cellW), r = Math.floor((e.clientY - b.top) / rowH);
+  return [Math.max(0, Math.min(N - 1, i)), Math.max(0, Math.min(C, r * stride))];
+}
+st.addEventListener("mousemove", e => {
+  const [i, c] = stPos(e), s = tapeAt(c)[i];
+  showTip(e, `cycle ${c} · cell ${i + 1} of ${N}<br>glyph <b>${R.glyphs[s]}</b>${s === R.start_symbol ? " (starting symbol)" : ""}`);
+});
+st.addEventListener("mouseleave", hideTip);
+st.addEventListener("click", e => setCycle(stPos(e)[1]));
+
+// --- this cycle --------------------------------------------------------------------------------
+const glyphs = seq => seq.map(s => R.glyphs[s]).join(" ");
+function drawCycle(c) {
+  const t = tapeAt(c);
+  $("tape").innerHTML = t.map((s, i) => {
+    const bg = symColor[s];
+    return `<div class="cell" style="background:${bg};color:${inkOn(bg)}" title="cell ${i + 1}">${R.glyphs[s]}</div>`;
+  }).join("");
+  const op = D.ops[c], res = D.results[c];
+  $("op").textContent = op === null ? "(starting tape, before any operation)" :
+    `> ${op}\n< ${res}` + (D.fired[c] ? `\n${D.fired[c]} law replacement${D.fired[c] > 1 ? "s" : ""} this tick` : "");
+  const laws = D.lawsets[D.lawset_of[c]];
+  $("laws-title").textContent = `laws in force (${laws.length})`;
+  $("laws").innerHTML = laws.map(([p, r]) => `<li>${glyphs(p)} -&gt; ${glyphs(r)}</li>`).join("") || "<span class='muted'>none</span>";
+  $("laws-note").textContent = R.laws_visible_to_inhabitant ?
+    "In this arm the inhabitant also sees this list." :
+    "Shown to observers only. In this arm the inhabitant never sees the law list; it knows laws only by their effects.";
+}
+
+// --- charts ------------------------------------------------------------------------------------
+const S = D.series;
+const charts = [
+  { title: "X1 structure: compressed tape size (bytes)", series: [["zlib", "--series-1"], ["lzma", "--series-2"]] },
+  { title: "X12 room: fill (share of cells not the starting symbol)", series: [["fill", "--series-1"]], max: 1 },
+  { title: "X5 law ecology: laws in force", series: [["laws", "--series-1"]], max: P.r_max },
+];
+const W = 520, H = 170, M = { l: 40, r: 44, t: 8, b: 22 };
+const chartEls = [];
+function niceMax(v) { if (v <= 0) return 1; const e = Math.pow(10, Math.floor(Math.log10(v))); return Math.ceil(v / e) * e; }
+function drawCharts() {
+  const host = $("charts"); host.innerHTML = ""; chartEls.length = 0;
+  const x = c => M.l + (C ? c / C : 0) * (W - M.l - M.r);
+  for (const ch of charts) {
+    const ymax = ch.max ?? niceMax(Math.max(...ch.series.flatMap(([k]) => S[k])));
+    const y = v => H - M.b - (v / ymax) * (H - M.t - M.b);
+    const div = document.createElement("div"); div.className = "chart";
+    let svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${ch.title}">`;
+    for (const f of [0, 0.5, 1]) {
+      const yy = y(ymax * f);
+      svg += `<line x1="${M.l}" x2="${W - M.r}" y1="${yy}" y2="${yy}" stroke="${css(f ? "--grid" : "--axis")}" stroke-width="1"/>`;
+      svg += `<text x="${M.l - 6}" y="${yy + 4}" text-anchor="end" font-size="11" fill="${css("--text-secondary")}">${+(ymax * f).toPrecision(3)}</text>`;
+    }
+    for (const c of [0, Math.round(C / 2), C]) svg += `<text x="${x(c)}" y="${H - 6}" text-anchor="middle" font-size="11" fill="${css("--text-secondary")}">${c}</text>`;
+    for (const [k, color] of ch.series) {
+      const d = S.cycle.map((c, i) => `${i ? "L" : "M"}${x(c).toFixed(1)},${y(S[k][i]).toFixed(1)}`).join("");
+      svg += `<path d="${d}" fill="none" stroke="${css(color)}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
+    }
+    if (ch.series.length > 1) {  // direct labels at line ends, nudged apart
+      const ends = ch.series.map(([k]) => [k, y(S[k][S[k].length - 1])]).sort((a, b) => a[1] - b[1]);
+      for (let i = 1; i < ends.length; i++) if (ends[i][1] - ends[i - 1][1] < 12) ends[i][1] = ends[i - 1][1] + 12;
+      for (const [k, yy] of ends) svg += `<text x="${W - M.r + 6}" y="${yy + 4}" font-size="11" fill="${css("--text-primary")}">${k}</text>`;
+    }
+    svg += `<line class="head" y1="${M.t}" y2="${H - M.b}" stroke="${css("--text-primary")}" stroke-width="1" opacity=".55"/>`;
+    svg += `<line class="hair" y1="${M.t}" y2="${H - M.b}" stroke="${css("--text-secondary")}" stroke-width="1" stroke-dasharray="3 3" visibility="hidden"/>`;
+    svg += `<rect x="${M.l}" y="0" width="${W - M.l - M.r}" height="${H}" fill="transparent" class="hit"/></svg>`;
+    const legend = ch.series.length > 1 ?
+      `<div class="legend">${ch.series.map(([k, c]) => `<span><span class="sw" style="background:${css(c)}"></span>${k}</span>`).join("")}</div>` : "";
+    div.innerHTML = `<h2 style="font-size:13px;font-weight:600;margin:0 0 4px">${ch.title}</h2>${legend}${svg}`;
+    host.appendChild(div);
+    const el = div.querySelector("svg"), hit = div.querySelector(".hit"), hair = div.querySelector(".hair");
+    const cycleAt = e => {
+      const b = el.getBoundingClientRect(), px = (e.clientX - b.left) / b.width * W;
+      return Math.max(0, Math.min(C, Math.round((px - M.l) / (W - M.l - M.r) * C)));
+    };
+    const nearest = c => { let lo = 0, hi = S.cycle.length - 1; while (lo < hi) { const m = (lo + hi) >> 1; S.cycle[m] < c ? lo = m + 1 : hi = m; } return lo; };
+    hit.addEventListener("mousemove", e => {
+      const c = cycleAt(e), i = nearest(c);
+      hair.setAttribute("x1", x(S.cycle[i])); hair.setAttribute("x2", x(S.cycle[i])); hair.setAttribute("visibility", "visible");
+      showTip(e, `cycle ${S.cycle[i]}<br>` + ch.series.map(([k, col]) => `<span class="sw" style="background:${css(col)}"></span>${k} <b>${fmt(S[k][i])}</b>`).join("<br>"));
+    });
+    hit.addEventListener("mouseleave", () => { hair.setAttribute("visibility", "hidden"); hideTip(); });
+    hit.addEventListener("click", e => setCycle(cycleAt(e)));
+    chartEls.push({ el, x });
+  }
+}
+function drawChartHeads(c) { for (const { el, x } of chartEls) { const h = el.querySelector(".head"); h.setAttribute("x1", x(c)); h.setAttribute("x2", x(c)); } }
+
+// --- table and summary ---------------------------------------------------------------------------
+(() => {
+  const cols = ["cycle", "zlib", "lzma", "fill", "laws", "once_cells", "law_cells"];
+  const step = Math.max(1, Math.ceil(S.cycle.length / 400));
+  let h = "<table><thead><tr>" + cols.map(c => `<th>${c}</th>`).join("") + "</tr></thead><tbody>";
+  for (let i = 0; i < S.cycle.length; i += step) h += "<tr>" + cols.map(c => `<td>${fmt(S[c][i])}</td>`).join("") + "</tr>";
+  $("table").innerHTML = h + "</tbody></table>";
+  $("summary").textContent = JSON.stringify(D.summary, null, 2);
+})();
+
+// --- timeline markers ------------------------------------------------------------------------------
+function drawTimeline() {
+  const tl = $("timeline"); tl.innerHTML = "";
+  for (const m of D.markers) {
+    const d = document.createElement("div"); d.className = "m";
+    d.style.left = (C ? m.cycle / C * 100 : 0) + "%";
+    d.style.background = css(m.kind === "tripwire" || m.kind === "error" ? "--critical" : m.kind === "operator" ? "--warning" : "--text-secondary");
+    d.addEventListener("mousemove", e => showTip(e, `cycle ${m.cycle}<br>${m.label}`));
+    d.addEventListener("mouseleave", hideTip);
+    d.addEventListener("click", () => setCycle(m.cycle));
+    tl.appendChild(d);
+  }
+}
+
+// --- playback --------------------------------------------------------------------------------------
+let cycle = 0, timer = null;
+const scrub = $("scrub"); scrub.max = C;
+function setCycle(c) {
+  cycle = Math.max(0, Math.min(C, c)); scrub.value = cycle; $("cycle-num").textContent = cycle;
+  drawHead(cycle); drawCycle(cycle); drawChartHeads(cycle);
+}
+function stop() { clearInterval(timer); timer = null; $("play").textContent = "Play"; }
+$("play").onclick = () => {
+  if (timer) return stop();
+  if (cycle >= C) setCycle(0);
+  const rate = +$("speed").value, every = Math.max(16, 1000 / rate), jump = Math.max(1, Math.round(rate * every / 1000));
+  timer = setInterval(() => { if (cycle >= C) return stop(); setCycle(cycle + jump); }, every);
+  $("play").textContent = "Pause";
+};
+$("speed").onchange = () => { if (timer) { stop(); $("play").click(); } };
+$("step-back").onclick = () => setCycle(cycle - 1);
+$("step-fwd").onclick = () => setCycle(cycle + 1);
+scrub.oninput = () => setCycle(+scrub.value);
+document.addEventListener("keydown", e => {
+  if (e.key === "ArrowRight") setCycle(cycle + 1);
+  else if (e.key === "ArrowLeft") setCycle(cycle - 1);
+  else if (e.key === " ") { e.preventDefault(); $("play").click(); }
+});
+
+function showTip(e, html) { tip.innerHTML = html; tip.style.display = "block"; tip.style.left = (e.clientX + 12) + "px"; tip.style.top = (e.clientY + 12) + "px"; }
+function hideTip() { tip.style.display = "none"; }
+
+function renderAll() { computeColors(); drawSpacetime(); drawCharts(); drawTimeline(); setCycle(cycle); }
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", renderAll);
+renderAll();
+})();
+</script>
+</body>
+</html>
