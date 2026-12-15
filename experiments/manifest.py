@@ -21,8 +21,8 @@ from pydantic import BaseModel, Field, model_validator
 from substrate.encoding import EncodingSpec
 from substrate.params import Rung0Params
 
-Arm = Literal["full", "visible-laws", "no-laws", "amnesic", "scripted-random", "scripted-heuristic"]
-ActorKind = Literal["scripted-random", "scripted-heuristic", "model"]
+Arm = Literal["full", "visible-laws", "no-laws", "amnesic", "free-write", "scripted-random", "scripted-heuristic"]
+ActorKind = Literal["scripted-random", "scripted-heuristic", "scripted-mutate", "model"]
 
 ARM_OPERATIONS = {
     "no-laws": frozenset({"ONCE", "WAIT"}),
@@ -77,6 +77,13 @@ class Manifest(BaseModel, frozen=True):
             raise ValueError(f"arm {self.arm} needs actor kind {self.arm}")
         if self.actor.kind == "model" and not self.actor.profile:
             raise ValueError("a model actor needs a profile")
+        if self.free_write:
+            if self.actor.kind not in ("model", "scripted-mutate"):
+                raise ValueError("the free-write arm takes a model or the scripted-mutate control")
+            if self.params.g_max < self.params.n:
+                raise ValueError("free-write needs g_max of at least n: each output is a whole tape")
+        elif self.actor.kind == "scripted-mutate":
+            raise ValueError("scripted-mutate writes whole tapes, so it runs only in the free-write arm")
         return self
 
     # -- derived ----------------------------------------------------------------
@@ -104,6 +111,10 @@ class Manifest(BaseModel, frozen=True):
     @property
     def amnesic(self) -> bool:
         return self.arm == "amnesic"
+
+    @property
+    def free_write(self) -> bool:
+        return self.arm == "free-write"
 
 
 def load(path: Path) -> Manifest:

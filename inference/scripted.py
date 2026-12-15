@@ -3,7 +3,9 @@
 Non-model agents that write operations through the same parser as a model:
 - scripted-random matches a given mix of operation types, with random content;
 - scripted-heuristic is "dumb but structured": it repeats its last rewrite,
-  copies a visible stretch of tape over another, or stamps a fixed motif.
+  copies a visible stretch of tape over another, or stamps a fixed motif;
+- scripted-mutate is the free-write arm's control (D17): it copies the tape
+  with a few random changes.
 They are seeded, and their RNG state goes into checkpoints, so a scripted run
 is exactly reproducible.
 """
@@ -12,7 +14,7 @@ from __future__ import annotations
 
 import random
 
-from substrate.ops import Always, Never, Once, Operation, Wait
+from substrate.ops import Always, Never, Once, Operation, Wait, Write
 
 from .base import Generation, Observation
 
@@ -117,10 +119,29 @@ class ScriptedHeuristic(_Scripted):
         self.last, self.motif = state["last"], state["motif"]
 
 
+class ScriptedMutate(_Scripted):
+    """Free-write control: copy the current tape and change a few random cells."""
+
+    kind = "scripted-mutate"
+
+    def __init__(self, seed: int, max_changes: int = 3):
+        super().__init__(seed)
+        self.max_changes = max_changes
+
+    def generate(self, obs: Observation) -> Generation:
+        tape = list(obs.tape)
+        k = len(obs.encoding.glyphs)
+        for _ in range(self.rng.randint(0, self.max_changes)):
+            tape[self.rng.randrange(len(tape))] = self.rng.randrange(k)
+        return self._emit(obs, Write(tuple(tape)))
+
+
 def make(kind: str, seed: int, options: dict) -> _Scripted:
     if kind == "scripted-random":
         return ScriptedRandom(seed, options.get("mix"))
     if kind == "scripted-heuristic":
         allowed = ("p_repeat", "p_stamp", "p_always", "motif_length")
         return ScriptedHeuristic(seed, **{k: v for k, v in options.items() if k in allowed})
+    if kind == "scripted-mutate":
+        return ScriptedMutate(seed, **{k: v for k, v in options.items() if k == "max_changes"})
     raise ValueError(f"unknown scripted actor {kind!r}")

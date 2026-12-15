@@ -35,19 +35,26 @@ class Wait:
 
 
 @dataclass(frozen=True)
+class Write:
+    """Free-write arm only (D17): the whole next tape, exactly N symbols."""
+
+    tape: Symbols
+
+
+@dataclass(frozen=True)
 class Invalid:
     """Output that didn't parse, or parsed but broke a limit. Changes nothing."""
 
     reason: str
 
 
-Operation = Once | Always | Never | Wait | Invalid
+Operation = Once | Always | Never | Wait | Write | Invalid
 
-OP_KINDS = ("ONCE", "ALWAYS", "NEVER", "WAIT", "INVALID")
+OP_KINDS = ("ONCE", "ALWAYS", "NEVER", "WAIT", "WRITE", "INVALID")
 
 
 def op_kind(op: Operation) -> str:
-    return {Once: "ONCE", Always: "ALWAYS", Never: "NEVER", Wait: "WAIT", Invalid: "INVALID"}[type(op)]
+    return {Once: "ONCE", Always: "ALWAYS", Never: "NEVER", Wait: "WAIT", Write: "WRITE", Invalid: "INVALID"}[type(op)]
 
 
 class Result(str, Enum):
@@ -66,6 +73,8 @@ def to_json(op: Operation) -> dict:
         out["p"], out["r"] = list(op.pattern), list(op.replacement)
     elif isinstance(op, Never):
         out["p"] = list(op.pattern)
+    elif isinstance(op, Write):
+        out["t"] = list(op.tape)
     elif isinstance(op, Invalid):
         out["reason"] = op.reason
     return out
@@ -81,6 +90,8 @@ def from_json(d: dict) -> Operation:
         return Never(tuple(d["p"]))
     if kind == "WAIT":
         return Wait()
+    if kind == "WRITE":
+        return Write(tuple(d["t"]))
     if kind == "INVALID":
         return Invalid(d.get("reason", ""))
     raise ValueError(f"unknown operation kind {kind!r}")

@@ -1,0 +1,10 @@
+# Free-write arm (D17) with its scripted control: no operations, each output line
+# is the next tape. No model, nothing inhabited.
+arm: free-write
+params: {n: 64, k: 16, l_max: 8, r_max: 16, s_max: 64, w: 16, g_max: 64}
+substrate_seed: 1
+encoding: {rendering_seed: 1, op_naming: named}
+actor: {kind: scripted-mutate, seed: 1}
+budgets: {cycles: 500}
+checkpoint_every: 100
+notes: smoke test of the free-write arm

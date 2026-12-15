@@ -106,6 +106,10 @@ kx zd zd kx vq vq vq vq … vq
 kx zd zd zd kx vq vq vq … vq
 ```
 
+### 4.5 Free-write arm (comparison)
+
+A rung 0 arm with no operations ([D17](decisions.md), B30). The tape, alphabet, encodings and working context are the same as in the Full arm, but the inhabitant's output line is the next tape: exactly `N₀` glyphs, or INVALID and nothing changes. There are no laws and no tick. In the working context, each cycle shows the output line and its result; the tape is shown again only when the output was invalid, since otherwise it is the output. `G_max` must be at least `N₀`.
+
 ## 5. Rung 1: seeded content
 
 Same as rung 0, but the tape starts with content made by the **same rewriting mechanism** the inhabitant has (B7, B10):

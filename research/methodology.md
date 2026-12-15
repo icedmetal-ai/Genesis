@@ -48,9 +48,11 @@ Because the encodings are information-equivalent, any difference in behavior bet
 | Visible-laws | as Full, plus the current laws shown after the tape | as Full | What does perfect knowledge of its own physics change? |
 | No-laws | ONCE, WAIT | as Full | Does the ability to create lasting dynamics matter? |
 | Amnesic | as Full, but the tape and laws revert at the end of each cycle | as Full | Does persistence matter, holding everything else equal? |
+| Free-write | none: the output line becomes the next tape ([D17](decisions.md)) | as Full | How much does our operation vocabulary shape what appears? |
 | Noise (rung 1) | as Full | i.i.d. noise | Is there anything to find without latent structure? Kept short (charter §7) |
 | Scripted-random | n/a | as Full | Non-model agent matching the Full arm's operation-type frequencies |
 | Scripted-heuristic | n/a | as Full | Simple non-model agent as a "dumb but structured" baseline: repeats its last rewrite, copies a visible stretch over another, or stamps one fixed motif (on a blank tape, copying alone would never change anything) |
+| Scripted-mutate | n/a (free-write grammar) | as Full | Control for the free-write arm: copies the tape with a few random changes |
 
 **Rung 2 adds:** a Read-only arm (observe but never change: anything beyond what the context window alone produces?).
 
@@ -80,6 +82,8 @@ All measures are computed automatically from the event log. None of them require
 | X10 | **Law notation** | Whether the tape comes to contain structure that tracks the hidden law set: e.g. regions whose content changes when laws are added or removed and is predictive of the active laws, versus scripted and visible-laws arms | 0 |
 | X11 | **Rediscovery** | After its own `ALWAYS` line has left the working context, whether behavior still accounts for that law: `NEVER` with the correct pattern, fewer one-time rewrites that the law immediately undoes, building on the law's output | 0 |
 | X12 | **Room** | Whether the inhabitant runs out of space, from three signals over cycles: fill (fraction of cells that differ from the starting symbol), self-overwrite (fraction of rewrites that destroy inhabitant- or law-made structure that had persisted longer than `W` cycles), and edge contact (fraction of rewrites touching the first or last cell). Compared with scripted-random at the same tape size | 0 |
+
+In the free-write arm there are no laws, so X5 and X9 to X11 don't apply, and the scripted-mutate actor is its control.
 
 X3 and X4 use forks of a run (checkpoint, branch, perturb). Forking is a form of cloning, which the charter treats as an open ethical question; we use it only for short runs before M6 and record every fork.
 

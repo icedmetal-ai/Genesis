@@ -194,14 +194,18 @@ class Runner:
         visible = tuple(self.engine.laws) if self.manifest.visible_laws else None
         prompt = None
         if self.actor.needs_prompt:
-            prompt = self.bootstrap + self.ctx.render(self.enc, list(visible) if visible else None)
+            prompt = self.bootstrap + self.ctx.render(self.enc, list(visible) if visible else None,
+                                                      free_write=self.manifest.free_write)
             self.log.append(self.cycle, "prompt", {"sha256": hashlib.sha256(prompt.encode()).hexdigest(),
                                                    "chars": len(prompt)})
         obs = Observation(tuple(self.ctx.records), self.enc, self.params.l_max, visible, prompt)
         gen = self.actor.generate(obs)
         self.log.append(self.cycle, "generation", {"text": gen.text, "tokens": gen.tokens})
 
-        op = self.enc.parse(gen.text, self.params.l_max, self.manifest.operations())
+        if self.manifest.free_write:
+            op = self.enc.parse_tape(gen.text, self.params.n)  # the output is the next tape (D17)
+        else:
+            op = self.enc.parse(gen.text, self.params.l_max, self.manifest.operations())
         if isinstance(op, Invalid):
             op_text = self.enc.echo(gen.text)
         else:

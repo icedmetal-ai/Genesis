@@ -4,6 +4,7 @@ None of these needs a human to understand what was built, and none is ever
 shown to the inhabitant. Implemented here: X1 structure, X5 law ecology,
 X7 activity and X12 room. X3 and X4 need forks of a run and come later; X8 is
 computed across runs; X9 to X11 need more than one run's log to define.
+In the free-write arm (D17) there are no laws, so X5 is None.
 
 Every number is per run. Whether it means anything is decided only by
 comparison with control arms run under the same manifest settings.
@@ -20,7 +21,7 @@ from pathlib import Path
 from .replay import ReplayReport, open_run, states
 
 INITIAL, ONCE, LAW = 0, 1, 2
-OP_KINDS = ("ONCE", "ALWAYS", "NEVER", "WAIT", "INVALID")
+OP_KINDS = ("ONCE", "ALWAYS", "NEVER", "WAIT", "WRITE", "INVALID")
 
 
 def compressed_sizes(tape: list[int]) -> tuple[int, int]:
@@ -62,7 +63,14 @@ def compute(run_dir: Path) -> dict:
             before = st.before
             mid = list(before)
             spans: list[tuple[int, int, list[int], int]] = []  # (start, length, changed cells, who)
-            if st.once_writes:
+            if kind == "WRITE" and st.once_writes:
+                # Free-write (D17): the whole tape is rewritten. Count it as one rewrite spanning the
+                # cells that actually changed, so edge contact means the edges themselves changed.
+                mid = list(st.op["t"])
+                changed = [i for i in range(n) if mid[i] != before[i]]
+                if changed:
+                    spans.append((changed[0], changed[-1] - changed[0] + 1, changed, ONCE))
+            elif st.once_writes:
                 s, length = st.once_writes[0]
                 mid[s:s + length] = st.op["r"]
                 once_ok += 1
@@ -120,7 +128,7 @@ def compute(run_dir: Path) -> dict:
             "lzma_start": series["lzma"][0], "lzma_end": series["lzma"][-1],
             "zlib_max": max(series["zlib"]), "lzma_max": max(series["lzma"]),
         },
-        "X5_law_ecology": {
+        "X5_law_ecology": None if manifest.free_write else {
             "laws_end": series["laws"][-1], "laws_max": max(series["laws"]),
             "law_share_of_changed_cells": total_law / (total_once + total_law) if total_once + total_law else 0.0,
             "lifetimes_ended": len(lifetimes),

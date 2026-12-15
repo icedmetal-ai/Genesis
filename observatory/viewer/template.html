@@ -240,7 +240,8 @@ function drawCycle(c) {
   const laws = D.lawsets[D.lawset_of[c]];
   $("laws-title").textContent = `laws in force (${laws.length})`;
   $("laws").innerHTML = laws.map(([p, r]) => `<li>${glyphs(p)} -&gt; ${glyphs(r)}</li>`).join("") || "<span class='muted'>none</span>";
-  $("laws-note").textContent = R.laws_visible_to_inhabitant ?
+  $("laws-note").textContent = R.arm === "free-write" ? "This arm has no operations and no laws: each output line is the next tape." :
+    R.laws_visible_to_inhabitant ?
     "In this arm the inhabitant also sees this list." :
     "Shown to observers only. In this arm the inhabitant never sees the law list; it knows laws only by their effects.";
 }

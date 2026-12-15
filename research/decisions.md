@@ -171,6 +171,21 @@ At rung 0 the tape size `N₀` is a variable, not a constant. The exploratory ba
 
 ---
 
+## D17 — A free-write arm, with no operations
+**Date:** 2026-12-15 · **Status:** accepted · **Refines:** D4, D11
+
+Rung 0 gains a comparison arm with no operations at all. The inhabitant sees the same tape and the same window of recent tapes as in the Full arm, and whatever line of glyphs it outputs becomes the next tape. Output that isn't exactly `N₀` known glyphs is INVALID and changes nothing, as in every other arm. There are no laws. A scripted control for this arm copies the tape with a few random changes.
+
+**Why:**
+- Some way for output to change the tape is unavoidable (design §1), but our four operations are a choice, and a vocabulary we supply (B30). If every run uses them, we can't tell how much of what appears comes from the vocabulary rather than the inhabitant.
+- There are only three ways to turn output into change on a tape: rewrite all of it, rewrite by content, or write at a position. Positions need numbers (B4), so the honest comparison for rewrite-by-content is rewrite-everything.
+
+**What it costs:** keeping anything means copying the whole tape out every cycle, so memory decays through the model's own copying errors; generation grows with `N₀` (`G_max` must be at least `N₀`); and with no laws, the once/always question (D12) doesn't arise. Law-based measures (X5, X9 to X11) don't apply.
+
+**Rules out:** treating the four operations as neutral.
+
+---
+
 ## Open decisions
 
 - **Rung 0 parameters:** alphabet size, law limits, working-context size, and the candidate tape sizes for the D16 sweep (design §16).

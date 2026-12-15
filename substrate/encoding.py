@@ -15,7 +15,7 @@ from typing import Literal
 
 from pydantic import BaseModel
 
-from .ops import Always, Invalid, Never, Once, Operation, Result, Symbols, Wait, op_kind
+from .ops import Always, Invalid, Never, Once, Operation, Result, Symbols, Wait, Write, op_kind
 
 # Provisional glyph pool: two-letter strings that are not words in common languages.
 # B2: the final set is vetted per tokenizer at M1 (each glyph exactly one token) and published.
@@ -75,6 +75,8 @@ class Encoding:
 
     def op(self, op: Operation) -> str:
         """Canonical text of a valid operation."""
+        if isinstance(op, Write):
+            return self.symbols(op.tape)
         if isinstance(op, Wait):
             return self.op_codes["WAIT"]
         if isinstance(op, Never):
@@ -133,6 +135,18 @@ class Encoding:
         if len(p) != len(r):
             return Invalid("pattern and replacement differ in length")
         return Once(p, r) if kind == "ONCE" else Always(p, r)
+
+    def parse_tape(self, text: str, n: int) -> Operation:
+        """The free-write grammar (D17): the first line must be exactly n known glyphs."""
+        tokens = text.split("\n", 1)[0].split()
+        if not tokens:
+            return Invalid("empty")
+        if len(tokens) != n:
+            return Invalid(f"{len(tokens)} glyphs, tape has {n}")
+        index = {g: i for i, g in enumerate(self.glyphs)}
+        if any(t not in index for t in tokens):
+            return Invalid("unknown glyph")
+        return Write(tuple(index[t] for t in tokens))
 
     def echo(self, text: str) -> str:
         """How an unparseable line appears in the working context: the inhabitant's own first line, trimmed."""

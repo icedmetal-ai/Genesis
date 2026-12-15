@@ -11,7 +11,7 @@ from __future__ import annotations
 import hashlib
 from dataclasses import dataclass, field
 
-from .ops import Always, Invalid, Never, Once, Operation, Result, Symbols, Wait
+from .ops import Always, Invalid, Never, Once, Operation, Result, Symbols, Wait, Write
 from .params import Rung0Params
 
 
@@ -71,6 +71,12 @@ class Engine:
         """Why the engine would refuse this operation, or None if it is acceptable."""
         if isinstance(op, (Wait, Invalid)):
             return None
+        if isinstance(op, Write):
+            if len(op.tape) != self.params.n:
+                return f"write of {len(op.tape)} symbols, tape has {self.params.n}"
+            if any(not 0 <= s < self.params.k for s in op.tape):
+                return "symbol out of range"
+            return None
         seqs = [op.pattern] if isinstance(op, Never) else [op.pattern, op.replacement]
         for seq in seqs:
             if not 1 <= len(seq) <= self.params.l_max:
@@ -91,6 +97,10 @@ class Engine:
             return Applied(Result.INVALID)
         if isinstance(op, Wait):
             return Applied(Result.OK)
+        if isinstance(op, Write):
+            # Free-write arm (D17): the output is the next tape.
+            self.tape = list(op.tape)
+            return Applied(Result.OK, [(0, self.params.n)])
         if isinstance(op, Once):
             i = bytes(self.tape).find(bytes(op.pattern))  # first match from the start (B23)
             if i == -1:
