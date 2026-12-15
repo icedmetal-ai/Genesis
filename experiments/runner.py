@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -29,6 +30,7 @@ from substrate.ops import Invalid, to_json
 from .log import EventLog, LogError
 from .manifest import Manifest, Registry
 from .manifest import load as load_manifest
+from .sandbox import ENV_FLAG, probe
 from .tripwires import CycleFacts, TripwireSet, directory_mb
 
 
@@ -38,6 +40,10 @@ class BoundaryViolation(RuntimeError):
 
 class NotAvailable(RuntimeError):
     pass
+
+
+class IsolationFailure(RuntimeError):
+    """The run was meant to be sandboxed but a probe got through."""
 
 
 class Controls:
@@ -93,6 +99,16 @@ class Runner:
         self.params = manifest.params
         self.enc = Encoding.build(manifest.encoding, self.params.k)
         self.bootstrap = ""  # model bootstraps arrive with the model backends (M1)
+        self.isolation = os.environ.get(ENV_FLAG, "none")  # set by the sandboxed launcher
+
+    def _check_isolation(self) -> dict:
+        """Inside the sandbox, prove it before the first cycle; refuse to run if any probe gets through."""
+        if self.isolation == "none":
+            return {"mode": "none"}
+        details = probe(self.run_dir)
+        if not all(details.values()):
+            raise IsolationFailure(f"isolation probes not all blocked: {details}")
+        return {"mode": self.isolation, "probes": details}
 
     # -- lifecycle ---------------------------------------------------------------
 
@@ -100,6 +116,7 @@ class Runner:
         run_dir = self.registry.register(self.manifest)  # registered before anything runs
         if (run_dir / "events.sqlite").exists():
             raise RuntimeError(f"{self.run_id} has already started; use resume.")
+        isolation = self._check_isolation()
         self.log = EventLog(run_dir / "events.sqlite")
         self.engine = Engine.blank(self.params, self.manifest.start_symbol())
         self.initial_state = self.engine.state()
@@ -108,7 +125,8 @@ class Runner:
         self.tripwires = TripwireSet(self.manifest.tripwires, run_dir, self.manifest.budgets.disk_mb)
         self.cycle, self.tokens_used, self.wall_used = 0, 0, 0.0
         self.log.append(0, "manifest", {"manifest": self.manifest.model_dump(mode="json"),
-                                        "hash": self.manifest.hash(), "run_id": self.run_id})
+                                        "hash": self.manifest.hash(), "run_id": self.run_id,
+                                        "isolation": isolation})
         self._snapshot()
         self.log.commit()
         return self._guarded_loop()
@@ -123,6 +141,7 @@ class Runner:
         data = ckpt.load(path)
         if data["manifest_hash"] != self.manifest.hash():
             raise RuntimeError("checkpoint belongs to a different manifest")
+        isolation = self._check_isolation()
         self.log = EventLog(self.run_dir / "events.sqlite")
         ok, msg = self.log.verify()
         if not ok or self.log.last_hash != data["last_event_hash"]:
@@ -135,7 +154,8 @@ class Runner:
         self.tripwires.set_state(data["tripwires"])
         self.cycle, self.tokens_used, self.wall_used = data["cycle"], data["tokens_used"], data["wall_used"]
         self.controls.clear()
-        self.log.append(self.cycle, "operator", {"action": "resume", "from_checkpoint": path.name})
+        self.log.append(self.cycle, "operator", {"action": "resume", "from_checkpoint": path.name,
+                                                 "isolation": isolation})
         self.log.commit()
         return self._guarded_loop()
 

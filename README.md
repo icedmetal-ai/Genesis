@@ -4,7 +4,7 @@ What happens when an AI is given a persistent, minimally structured informationa
 
 Genesis is an attempt to set up those conditions carefully, watch, and report what actually happens, including if the answer is "nothing".
 
-**Status:** M2 in progress. The rung 0 engine, event log, replay, scripted control runs, measures and replay viewer are built. No model backend exists yet and no inhabitant has been run. Nothing here is a result.
+**Status:** M2 in progress. The rung 0 engine, event log, replay, run isolation, scripted control runs, measures and replay viewer are built, and the M2 gate's tests (replay, invalid operations, isolation, with scripted actors) pass, pending owner review. No model backend exists yet and no inhabitant has been run. Nothing here is a result.
 
 ## The idea in brief
 
@@ -35,7 +35,7 @@ Genesis is an attempt to set up those conditions carefully, watch, and report wh
 | Actors | [`inference/`](inference/) | Scripted control actors; model backends come at M1 |
 | Controller | [`experiments/`](experiments/) | Manifests, run registry, hash-chained event log, budgets, controls, tripwires, replay, measures |
 | Checkpoints | [`preservation/`](preservation/) | Atomic checkpoints; pause and resume exactly |
-| Replay viewer | [`observatory/viewer/`](observatory/viewer/) | One static HTML page per run: the tape over time, playback, measures, events |
+| Isolation | [`experiments/sandbox.py`](experiments/sandbox.py) | Each run in a macOS sandbox: no network, writes only to its own directory, checked before the first cycle |
 
 Try a scripted control run (no model, nothing inhabited):
 
@@ -44,6 +44,7 @@ uv sync
 uv run genesis run experiments/manifests/smoke-scripted-heuristic.yaml
 uv run genesis verify r0-scripted-heuristic-ab9c543b64   # hash chain plus a full replay
 uv run genesis report r0-scripted-heuristic-ab9c543b64   # writes runs/<run>/report.html
+uv run genesis check-isolation                           # prove the sandbox blocks network and outside writes
 uv run pytest
 ```
 

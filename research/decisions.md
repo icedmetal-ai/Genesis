@@ -186,6 +186,17 @@ Rung 0 gains a comparison arm with no operations at all. The inhabitant sees the
 
 ---
 
+## D18 — Runs are isolated by the macOS sandbox, and prove it before starting
+**Date:** 2026-12-15 · **Status:** accepted · **Resolves:** design §12's open sandbox question
+
+Every run executes in a child process under `sandbox-exec` with a profile that denies all network access, including localhost and DNS, and allows writes only inside the run's own directory. Before its first cycle the child tries to reach the network, resolve a name and write outside its directory. If any attempt gets through, it refuses to run. The outcome is the first thing in the run's log. `genesis check-isolation` runs the same probes on demand.
+
+**Why:** the parser already limits the inhabitant to the grammar, and the engine only matches integers. The sandbox is a second wall, so a bug elsewhere in the stack still can't reach the network or the rest of the disk. Proving it at the start of each run means a broken sandbox stops runs instead of silently not working.
+
+**Cost:** `sandbox-exec` is deprecated by Apple, though still shipped and enforced on macOS 27. If Apple removes it, runs refuse to start until a replacement (a dedicated unprivileged user, or a virtual machine) is in place. Running without the sandbox takes an explicit `--no-sandbox` flag, and the log records the run as unisolated.
+
+**Open:** a model served over HTTP from a local server needs a localhost connection, which this profile blocks. Model backends (M1) either run in-process or get a narrow exception for one port, decided then and recorded here.
+
 ## Open decisions
 
 - **Rung 0 parameters:** alphabet size, law limits, working-context size, and the candidate tape sizes for the D16 sweep (design §16).

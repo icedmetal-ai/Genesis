@@ -229,7 +229,7 @@ The model is a text generator; it can do nothing except produce text. Its only p
 
 - The parser is small, strict and fuzz-tested. It accepts exactly the grammar of the encoding and nothing else.
 - The engine never interprets symbols as anything but integers. Laws are data matched by the engine, never code.
-- The run process needs no network once models are downloaded. Candidate enforcement: a macOS sandbox profile that denies network and limits writes to the run directory, or a dedicated unprivileged user. **To verify at M2.**
+- The run process needs no network once models are downloaded. It runs under a macOS sandbox profile that denies all network access (localhost and DNS included) and allows writes only to its own run directory ([D18](decisions.md)). Before the first cycle the process probes its own isolation and refuses to run if any probe gets through; the result is logged with the manifest. `genesis check-isolation` runs the probes on demand. `experiments/sandbox.py`.
 - Operator controls, ground truth, tripwires and logs live outside anything an operation can reach.
 
 ## 13. Stack and layout (candidates)
@@ -305,7 +305,7 @@ sampling: {temperature: 1.0, top_p: 1.0, max_tokens: 256, seed: 7}
 - **Budgets, controls and tripwires:** each ends or pauses a run cleanly with a valid checkpoint; each tripwire fires on a scripted trigger.
 - **Checkpoint/restore:** restore-then-replay matches the uninterrupted run.
 - **Log integrity:** hash chain verifies; any edited or missing event is detected.
-- **Isolation:** the run process cannot reach the network or write outside its run directory (once the sandbox approach is chosen).
+- **Isolation:** the run process cannot reach the network or write outside its run directory; a run that claims isolation without it refuses to start (`tests/test_isolation.py`).
 
 ## 15. Observatory (sketch)
 
@@ -325,4 +325,3 @@ The outward-facing part, **dispatch** (drafting, approving and posting to X), is
 - Whether one operation per cycle is too slow for anything to emerge within feasible budgets (depends on M1 throughput).
 - Glyph selection procedure for each candidate tokenizer.
 - Rung 2 details: view size, addressing, circularity, positional writes.
-- Sandbox mechanism on macOS 27.

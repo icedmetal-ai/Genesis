@@ -10,14 +10,16 @@ import argparse
 import json
 import os
 import signal
+import subprocess
 import sys
 from pathlib import Path
 
 from .log import EventLog
 from .manifest import Registry
 from .manifest import load as load_manifest
+from . import sandbox
 from .replay import replay
-from .runner import NotAvailable, Runner, read_status, runner_for
+from .runner import IsolationFailure, NotAvailable, Runner, read_status, runner_for
 
 DEFAULT_RUNS = Path("runs")
 
@@ -47,21 +49,80 @@ def cmd_register(args) -> int:
     return 0
 
 
-def cmd_run(args) -> int:
+def _sandboxed(args, action: str, run_id: str) -> int:
+    """Run or resume in a child process under the macOS sandbox (design §12)."""
+    run_dir = args.runs / run_id
+    cmd, env = sandbox.wrap([sys.executable, "-m", "experiments.cli", "--runs", str(args.runs.resolve()),
+                             "_inside", action, run_id], run_dir)
+    # The terminal sends Ctrl-C to both processes; the child handles it (finish the cycle, checkpoint).
+    previous = signal.signal(signal.SIGINT, signal.SIG_IGN)
     try:
-        runner = Runner(args.runs, load_manifest(args.manifest))
+        return subprocess.run(cmd, env=env).returncode
+    finally:
+        signal.signal(signal.SIGINT, previous)
+
+
+def _check_sandbox_available(args) -> bool:
+    if args.no_sandbox:
+        print("WARNING: running without the sandbox; the run's log records isolation as none.", file=sys.stderr)
+        return False
+    if not sandbox.available():
+        print("The macOS sandbox isn't available here. Use --no-sandbox to run without it "
+              "(recorded in the log).", file=sys.stderr)
+        raise SystemExit(2)
+    return True
+
+
+def cmd_run(args) -> int:
+    manifest = load_manifest(args.manifest)
+    try:
+        runner = Runner(args.runs, manifest)
     except NotAvailable as e:
         print(e, file=sys.stderr)
         return 2
+    if _check_sandbox_available(args):
+        Registry(args.runs).register(manifest)  # registered before it runs, outside the sandbox
+        print(f"running {runner.run_id} in the sandbox", flush=True)
+        return _sandboxed(args, "run", runner.run_id)
     _install_signals(runner)
     print(f"running {runner.run_id}")
     return _print_status(runner.start())
 
 
 def cmd_resume(args) -> int:
+    if _check_sandbox_available(args):
+        return _sandboxed(args, "resume", args.run_id)
     runner = runner_for(args.runs, args.run_id)
     _install_signals(runner)
     return _print_status(runner.resume())
+
+
+def cmd_inside(args) -> int:
+    """The sandboxed child. Not for direct use."""
+    runner = runner_for(args.runs, args.run_id)
+    _install_signals(runner)
+    try:
+        status = runner.start() if args.action == "run" else runner.resume()
+    except IsolationFailure as e:
+        print(f"refusing to run: {e}", file=sys.stderr)
+        return 3
+    return _print_status(status)
+
+
+def cmd_check_isolation(args) -> int:
+    import tempfile
+
+    if not sandbox.available():
+        print("The macOS sandbox isn't available here.")
+        return 1
+    with tempfile.TemporaryDirectory() as tmp:
+        run_dir = Path(tmp) / "probe-run"
+        run_dir.mkdir()
+        ok, details = sandbox.check(run_dir)
+    for name, blocked in details.items():
+        print(f"  {'ok     ' if blocked else 'FAILED '} {name}")
+    print("isolation holds" if ok else "isolation does NOT hold; runs will refuse to start")
+    return 0 if ok else 1
 
 
 def cmd_control(args) -> int:
@@ -126,9 +187,11 @@ def main(argv: list[str] | None = None) -> int:
     sub = p.add_subparsers(dest="command", required=True)
 
     for name, fn, help_ in (("register", cmd_register, "register a manifest without running it"),
-                            ("run", cmd_run, "register and run a manifest")):
+                            ("run", cmd_run, "register and run a manifest (in the macOS sandbox)")):
         sp = sub.add_parser(name, help=help_)
         sp.add_argument("manifest", type=Path)
+        if name == "run":
+            sp.add_argument("--no-sandbox", action="store_true", help="run without isolation (recorded)")
         sp.set_defaults(fn=fn)
 
     for name, fn, help_ in (
@@ -144,7 +207,17 @@ def main(argv: list[str] | None = None) -> int:
         sp.add_argument("run_id")
         if name == "export":
             sp.add_argument("--out", type=Path)
+        if name == "resume":
+            sp.add_argument("--no-sandbox", action="store_true", help="resume without isolation (recorded)")
         sp.set_defaults(fn=fn)
+
+    inside = sub.add_parser("_inside")  # the sandboxed child; not for direct use
+    inside.add_argument("action", choices=["run", "resume"])
+    inside.add_argument("run_id")
+    inside.set_defaults(fn=cmd_inside)
+
+    sub.add_parser("check-isolation", help="prove the sandbox blocks network and outside writes"
+                   ).set_defaults(fn=cmd_check_isolation)
 
     sub.add_parser("list", help="registered runs and their state").set_defaults(fn=cmd_list)
 
